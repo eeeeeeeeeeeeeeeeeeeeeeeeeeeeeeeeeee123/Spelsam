@@ -164,6 +164,8 @@
   }
 
   function playLevel() {
+    G.fx.reset();
+    G.fx.enabled = chapter >= 3;
     level().start(api);
     mode = "playing";
     showScreen(null);
@@ -245,9 +247,24 @@
     lastTime = now;
     const t = now / 1000;
 
-    if (mode === "playing") level().update(dt, t);
-    if (mode === "playing" || mode === "failed" || mode === "gameover") level().render(ctx, t);
-    else level().drawBackground(ctx, t);
+    if (mode === "playing") {
+      level().update(dt, t);
+      G.fx.update(dt);
+    }
+    const inLevel = mode === "playing" || mode === "failed" || mode === "gameover";
+    const shake = inLevel ? G.fx.shakeOffset() : null;
+    if (shake) {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(shake.x, shake.y);
+    }
+    if (inLevel) {
+      level().render(ctx, t);
+      G.fx.drawWorld(ctx);
+    } else level().drawBackground(ctx, t);
+    if (shake) ctx.restore();
+    G.fx.post(ctx, t);
     if (mode === "creator") drawPreview(t);
 
     renderHud();
@@ -392,6 +409,12 @@
   onButton("nextChapterBtn", () => startChapter(chapter + 1));
   onButton("winMenuBtn", showHome);
   onButton("godBtn", () => setGodmode(!godmode));
+  const goreLabel = () => ($("goreBtn").textContent = `Bloed: ${G.gore ? "AAN 🩸" : "UIT"}`);
+  onButton("goreBtn", () => {
+    G.setGore(!G.gore);
+    goreLabel();
+  });
+  goreLabel();
   onButton("introSkipBtn", skipLevel);
   onButton("failSkipBtn", skipLevel);
   setGodmode(godmode);
