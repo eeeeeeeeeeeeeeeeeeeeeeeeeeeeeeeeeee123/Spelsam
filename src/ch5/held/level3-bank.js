@@ -110,13 +110,13 @@
         this.phase = "chase";
         const look = { ...G.randomLook(), shirt: "#1a1a1a", pants: "#1a1a1a", hair: "kort" };
         this.leader = sx.spawn(this, "custom", W / 2, H - 50, {
-          hp: 14, maxHp: 14, human: true, r: 12, look, fireT: 1200,
+          hp: 12, maxHp: 12, human: true, r: 12, look, fireT: 1200,
           update: (L, e, dt) => {
             const s = dt / 1000;
             const tx = EXIT.x + EXIT.w / 2, ty = EXIT.y + 10;
             const d = Math.hypot(tx - e.x, ty - e.y) || 1;
-            e.x += ((tx - e.x) / d) * 42 * s + e.kx * s;
-            e.y += ((ty - e.y) / d) * 42 * s + e.ky * s;
+            e.x += ((tx - e.x) / d) * 30 * s + e.kx * s;
+            e.y += ((ty - e.y) / d) * 30 * s + e.ky * s;
             e.kx *= 1 - Math.min(1, 5 * s);
             e.ky *= 1 - Math.min(1, 5 * s);
             sx.collide(e, 12, [], L.arena);

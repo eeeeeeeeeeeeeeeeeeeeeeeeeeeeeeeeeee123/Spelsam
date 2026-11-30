@@ -848,7 +848,7 @@
       strikeT: 2600, rage: false, name: o.name || (side === "schurk" ? "De Schurk" : "De Held"),
       rate: o.rate || 1, storm: !!o.storm, fan: o.fan ?? true,
       draw: (ctx, e, t) => {
-        sx.drawSuper(ctx, e.x, e.y + 12, 0.52, e.side, { t, facing: e.facing, look: e.look, flash: e.flash > 0, pose: e.dashLeft > 0 ? "stand" : "walk", armAngle: e.wind > 0 || e.dashLeft > 0 ? -0.2 : e.blastAnim > 0 ? 0 : undefined, flying: e.dashLeft > 0, angry: true });
+        sx.drawSuper(ctx, e.x, e.y + 12, 0.52, e.side, { t, facing: e.facing, look: e.look, cape: e.cape, noBlood: e.noBlood, flash: e.flash > 0, pose: e.dashLeft > 0 ? "stand" : "walk", armAngle: e.wind > 0 || e.dashLeft > 0 ? -0.2 : e.blastAnim > 0 ? 0 : undefined, flying: e.dashLeft > 0, angry: true });
         if (e.wind > 0) {
           ctx.fillStyle = "#ff4040";
           ctx.font = "bold 20px Segoe UI, sans-serif";

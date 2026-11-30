@@ -29,13 +29,13 @@
 
   function drawSky(ctx, t, cam) {
     const g = ctx.createLinearGradient(0, 0, 0, GROUND);
-    g.addColorStop(0, "#0c0f18");
-    g.addColorStop(0.7, "#2a2228");
-    g.addColorStop(1, "#5a3a2a");
+    g.addColorStop(0, "#1a2236");
+    g.addColorStop(0.65, "#4a3a44");
+    g.addColorStop(1, "#8a5a3a");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     // far skyline (parallax)
-    ctx.fillStyle = "#1a1a22";
+    ctx.fillStyle = "#2a2a36";
     for (const b of SKY) {
       const x = ((b.x - cam * 0.25) % W + W) % W;
       ctx.fillRect(x, GROUND - b.h - 40, b.w, b.h + 40);
@@ -187,8 +187,8 @@
         const x = tw.x - cam;
         if (x > W || x + tw.w < 0) continue;
         const g = ctx.createLinearGradient(x, 0, x + tw.w, 0);
-        g.addColorStop(0, "#2a2e36");
-        g.addColorStop(1, "#1a1c22");
+        g.addColorStop(0, "#464c58");
+        g.addColorStop(1, "#2a2e36");
         ctx.fillStyle = g;
         ctx.fillRect(x, GROUND - tw.h, tw.w, tw.h);
         let i = 0;

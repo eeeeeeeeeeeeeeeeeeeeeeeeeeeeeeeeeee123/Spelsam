@@ -83,7 +83,7 @@
         this.failMsg = side === "held" ? "De schurk was sterker. De stad is in gevaar." : "De held heeft je verslagen en afgevoerd.";
         this.p = sx.newPlayer(60, ARENA.y + ARENA.h / 2, side, { hp: 8 });
         this.aim = { x: 400, y: 240 };
-        this.foe = sx.spawnRival(this, W - 60, ARENA.y + ARENA.h / 2, foeSide, { hp: 30, name: side === "held" ? "De Schurk" : "De Held", vanish: true, rate: 0.85 });
+        this.foe = sx.spawnRival(this, W - 60, ARENA.y + ARENA.h / 2, foeSide, { hp: 30, name: side === "held" ? "De Schurk" : "De Held", vanish: true, rate: 0.78 });
       },
 
       onEnemyDown(e) {

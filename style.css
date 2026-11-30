@@ -313,15 +313,24 @@ button:active {
 .menu {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: min(340px, 100%);
+  gap: 3px;
+  width: min(380px, 100%);
 }
 
 .menu button {
   width: 100%;
-  margin-top: 4px;
-  padding: 9px 18px;
-  font-size: 0.95rem;
+  margin-top: 2px;
+  padding: 7px 14px;
+  font-size: 0.9rem;
+}
+
+#homeScreen h2 {
+  margin: 0 0 4px;
+}
+
+#homeScreen p {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
 }
 
 button.secondary {
