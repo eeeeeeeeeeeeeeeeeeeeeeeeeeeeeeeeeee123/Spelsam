@@ -1,0 +1,760 @@
+(() => {
+  // Shared top-down super-power combat for chapter 5.
+  const { W, H } = G;
+  const sx = (G.sx = {});
+  sx.ARENA = { x: 16, y: 44, w: W - 32, h: H - 54 };
+  const R = 12;
+  sx.R = R;
+
+  // ---- looks ----
+  sx.heroLook = () => ({ ...G.playerKidLook(), shirt: "#1d3b80", pants: "#152a5c" });
+  sx.villainLook = () => ({ ...G.playerKidLook(), shirt: "#2a1830", pants: "#140c18" });
+  sx.look = (side) => (side === "schurk" ? sx.villainLook() : sx.heroLook());
+  sx.capeColor = (side) => (side === "schurk" ? "#3a0a44" : "#9a1414");
+  sx.blastColor = (side) => (side === "schurk" ? "#c050ff" : "#5ab0ff");
+
+  function drawCape(ctx, x, y, s, facing, color, t, flying) {
+    const flap = Math.sin(t * 9) * 4 + (flying ? 10 : 0);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x - facing * 2 * s, y - 58 * s);
+    ctx.quadraticCurveTo(x - facing * (18 + flap) * s, y - 30 * s, x - facing * (14 + flap * 1.6) * s, y - 2 * s);
+    ctx.lineTo(x - facing * (2 + flap * 0.4) * s, y - 4 * s);
+    ctx.lineTo(x + facing * 6 * s, y - 56 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.moveTo(x - facing * 2 * s, y - 56 * s);
+    ctx.quadraticCurveTo(x - facing * (12 + flap) * s, y - 30 * s, x - facing * (10 + flap * 1.4) * s, y - 4 * s);
+    ctx.lineTo(x - facing * (2 + flap * 0.4) * s, y - 4 * s);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // a costumed super person; returns the hand like G.drawKid
+  sx.drawSuper = (ctx, x, y, s, side, o = {}) => {
+    const facing = o.facing || 1;
+    const look = o.look || sx.look(side);
+    if (!o.noCape) drawCape(ctx, x, y, s, facing, o.cape || sx.capeColor(side), o.t || 0, o.flying);
+    const hand = G.drawKid(ctx, x, y, s, look, { adult: true, ...o });
+    if (o.pose === "down") return hand;
+    const h = G.headOf(x, y, s, facing, true);
+    // mask / visor
+    ctx.fillStyle = side === "schurk" ? "#14080c" : "#0e1a3a";
+    ctx.beginPath();
+    ctx.roundRect(h.x - (facing > 0 ? 2 : 14) * h.u, h.y - 6 * h.u, 16 * h.u, 6 * h.u, 2 * h.u);
+    ctx.fill();
+    if (side === "schurk") {
+      ctx.fillStyle = "#ff3030";
+      ctx.fillRect(h.x + facing * 9 * h.u - 2 * h.u, h.y - 4.5 * h.u, 4 * h.u, 2.4 * h.u);
+    }
+    // chest emblem
+    const ey = y - 50 * s;
+    ctx.fillStyle = side === "schurk" ? "#a01818" : "#e0c040";
+    ctx.beginPath();
+    if (side === "schurk") {
+      ctx.moveTo(x, ey - 4 * s);
+      ctx.lineTo(x + 4 * s, ey + 3 * s);
+      ctx.lineTo(x - 4 * s, ey + 3 * s);
+    } else {
+      ctx.moveTo(x - 5 * s, ey - 3 * s);
+      ctx.lineTo(x + 5 * s, ey - 3 * s);
+      ctx.lineTo(x, ey + 4 * s);
+    }
+    ctx.fill();
+    return hand;
+  };
+
+  sx.drawRobot = (ctx, x, y, s, t, o = {}) => {
+    const step = Math.sin(t * 8 + (o.seed || 0)) * 3 * s;
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(x, y, 14 * s, 4 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#3a3e46";
+    ctx.lineWidth = 6 * s;
+    ctx.beginPath();
+    ctx.moveTo(x - 6 * s, y - 20 * s);
+    ctx.lineTo(x - 6 * s + step, y);
+    ctx.moveTo(x + 6 * s, y - 20 * s);
+    ctx.lineTo(x + 6 * s - step, y);
+    ctx.stroke();
+    const g = ctx.createLinearGradient(x - 14 * s, 0, x + 14 * s, 0);
+    g.addColorStop(0, o.flash ? "#fff" : "#5a606a");
+    g.addColorStop(1, o.flash ? "#fff" : "#9aa2ae");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(x - 14 * s, y - 48 * s, 28 * s, 30 * s, 4 * s);
+    ctx.fill();
+    ctx.fillStyle = "#2a2e36";
+    ctx.beginPath();
+    ctx.roundRect(x - 9 * s, y - 64 * s, 18 * s, 15 * s, 3 * s);
+    ctx.fill();
+    ctx.fillStyle = o.alert ? "#ff2020" : "#ff8a20";
+    ctx.fillRect(x - 6 * s + (o.facing || 1) * 2 * s, y - 59 * s, 12 * s, 3 * s);
+    ctx.fillStyle = "#e0b020";
+    ctx.fillRect(x - 14 * s, y - 34 * s, 28 * s, 3 * s);
+  };
+
+  sx.drawWreck = (ctx, x, y, s) => {
+    ctx.fillStyle = "#2a2c30";
+    ctx.beginPath();
+    ctx.ellipse(x, y - 4 * s, 18 * s, 7 * s, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#4a4e56";
+    ctx.fillRect(x - 10 * s, y - 12 * s, 12 * s, 8 * s);
+    ctx.fillStyle = "rgba(40,40,40,0.5)";
+    ctx.beginPath();
+    ctx.arc(x + 4 * s, y - 20 * s, 6 * s, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  sx.drawDrone = (ctx, x, y, t, o = {}) => {
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18, 10, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = o.flash ? "#fff" : "#4a505a";
+    ctx.beginPath();
+    ctx.ellipse(x, y, 11, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(200,210,220,0.5)";
+    ctx.lineWidth = 2;
+    for (const sd of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(x + sd * 13, y - 5, 7, 1.5 + Math.abs(Math.sin(t * 40)) * 1.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#ff2020";
+    ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  };
+
+  // ---- geometry ----
+  sx.inWall = (x, y, walls) => walls.some((w) => x > w.x && x < w.x + w.w && y > w.y && y < w.y + w.h);
+  sx.los = (a, b, walls) => {
+    const n = Math.ceil(Math.hypot(a.x - b.x, a.y - b.y) / 8);
+    for (let i = 1; i < n; i++) if (sx.inWall(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n, walls)) return false;
+    return true;
+  };
+  // pushes o out of walls; returns the speed lost against a wall (for slam damage)
+  sx.collide = (o, r, walls, arena) => {
+    let hit = false;
+    for (const w of walls) {
+      const cx = G.clamp(o.x, w.x, w.x + w.w), cy = G.clamp(o.y, w.y, w.y + w.h);
+      const d = Math.hypot(o.x - cx, o.y - cy);
+      if (d < r) {
+        hit = true;
+        if (d > 0) {
+          o.x = cx + ((o.x - cx) / d) * r;
+          o.y = cy + ((o.y - cy) / d) * r;
+        } else o.y = w.y - r;
+      }
+    }
+    const a = arena;
+    if (o.x < a.x + r || o.x > a.x + a.w - r || o.y < a.y + r || o.y > a.y + a.h - r) hit = true;
+    o.x = G.clamp(o.x, a.x + r, a.x + a.w - r);
+    o.y = G.clamp(o.y, a.y + r, a.y + a.h - r);
+    return hit;
+  };
+
+  // ---- player ----
+  sx.newPlayer = (x, y, side, o = {}) => ({
+    x, y, side,
+    hp: o.hp ?? 6, maxHp: o.hp ?? 6,
+    energy: 100, invuln: 0, facing: 1, moving: false,
+    punchT: 0, punchAnim: 0, blastT: 0,
+    laser: !!o.laser, fire: !!o.fire, beam: null,
+    speed: o.speed ?? 165,
+    kx: 0, ky: 0,
+  });
+
+  sx.setup = (L, o = {}) => {
+    L.arena = o.arena || sx.ARENA;
+    L.walls = o.walls || [];
+    L.enemies = [];
+    L.corpses = [];
+    L.shots = [];
+    L.blasts = [];
+    L.booms = [];
+    L.popups = [];
+    L.flash = 0;
+    L.aim = { x: W / 2, y: H / 2 };
+    L.over = false;
+    L.won = 0;
+  };
+
+  sx.popup = (L, text, x, y, color = "#fff") => L.popups.push({ text, x, y, color, life: 1100 });
+
+  sx.hurtPlayer = (L, dmg = 1, text, from) => {
+    const p = L.p;
+    if (p.invuln > 0 || L.over || L.won) return;
+    p.hp -= dmg;
+    p.invuln = 800;
+    L.flash = 300;
+    G.fx.shake(5, 220);
+    G.fx.bleed(p.x, p.y, 22, { n: 10 });
+    if (from) {
+      const d = Math.hypot(p.x - from.x, p.y - from.y) || 1;
+      p.kx += ((p.x - from.x) / d) * 180;
+      p.ky += ((p.y - from.y) / d) * 180;
+    }
+    sx.popup(L, text || `-${dmg} ❤`, p.x, p.y - 44, "#ff6b6b");
+    if (p.hp <= 0) {
+      L.over = true;
+      L.api.fail(L.failMsg || "Je bent verslagen.");
+    }
+  };
+
+  sx.damageEnemy = (L, e, dmg, kx = 0, ky = 0) => {
+    if (e.dead) return;
+    e.hp -= dmg;
+    e.flash = 110;
+    e.kx += kx;
+    e.ky += ky;
+    if (e.robot) G.fx.sparks(e.x, e.y - 30 * (e.s || 0.5), 8);
+    if (e.hp <= 0) {
+      e.dead = true;
+      if (e.robot) {
+        G.fx.sparks(e.x, e.y - 20, 22, "#ffb040");
+        L.booms.push({ x: e.x, y: e.y - 16, r: 28, life: 420 });
+        G.fx.shake(3, 160);
+      } else if (e.human) {
+        G.fx.bleed(e.x, e.y, 30, { n: 26, scale: 1.4 });
+      }
+      if (!e.vanish) L.corpses.push(e);
+      if (L.corpses.length > 40) L.corpses.shift();
+      L.onEnemyDown?.(e);
+    }
+  };
+
+  sx.punch = (L) => {
+    const p = L.p;
+    if (L.over || L.won || p.punchT > 0) return;
+    p.punchT = 330;
+    p.punchAnim = 160;
+    const a = Math.atan2(L.aim.y - p.y, L.aim.x - p.x);
+    let hit = false;
+    for (const e of L.enemies) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - p.y, e.x - p.x) - a), Math.cos(Math.atan2(e.y - p.y, e.x - p.x) - a)));
+      if (d < (e.r || R) + 34 && (da < 1.0 || d < 20)) {
+        sx.damageEnemy(L, e, L.punchDmg || 3, Math.cos(a) * 340, Math.sin(a) * 340);
+        hit = true;
+      }
+    }
+    L.onPunch?.(a);
+    if (hit) G.fx.shake(3, 120);
+  };
+
+  sx.blast = (L) => {
+    const p = L.p;
+    if (L.over || L.won || p.blastT > 0 || p.laser) return;
+    const cost = p.fire ? 14 : 12;
+    if (p.energy < cost) return;
+    p.energy -= cost;
+    p.blastT = p.fire ? 260 : 210;
+    const ox = p.x, oy = p.y - 30;
+    const a = Math.atan2(L.aim.y - oy, L.aim.x - ox);
+    L.blasts.push({ x: ox + Math.cos(a) * 14, y: oy + Math.sin(a) * 14, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, dmg: p.fire ? 3 : 2, fire: p.fire, life: 900 });
+  };
+
+  sx.inputs = (L) => ({
+    onAction() {
+      sx.punch(L);
+    },
+    onPointer(x, y) {
+      L.aim = { x, y };
+      sx.blast(L);
+    },
+    onPointerMove(x, y) {
+      L.aim = { x, y };
+    },
+  });
+
+  sx.updatePlayer = (L, dt, o = {}) => {
+    const s = dt / 1000;
+    L.clock = (L.clock || 0) + dt;
+    const p = L.p;
+    p.invuln = Math.max(0, p.invuln - dt);
+    p.punchT = Math.max(0, p.punchT - dt);
+    p.punchAnim = Math.max(0, p.punchAnim - dt);
+    p.blastT = Math.max(0, p.blastT - dt);
+    p.energy = Math.min(100, p.energy + (p.beam ? 0 : 20) * s);
+    L.flash = Math.max(0, L.flash - dt);
+    const mx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
+    const my = (G.held.down ? 1 : 0) - (G.held.up ? 1 : 0);
+    p.moving = !!(mx || my);
+    const sp = p.speed * (o.speedMul || 1);
+    if (p.moving) {
+      const len = Math.hypot(mx, my);
+      p.x += (mx / len) * sp * s;
+      p.y += (my / len) * sp * s;
+    }
+    p.x += p.kx * s;
+    p.y += p.ky * s;
+    p.kx *= 1 - Math.min(1, 6 * s);
+    p.ky *= 1 - Math.min(1, 6 * s);
+    if (!o.noCollide) sx.collide(p, R, o.flying ? [] : L.walls, L.arena);
+    p.facing = L.aim.x >= p.x ? 1 : -1;
+    if (G.mouseDown && !L.won && !L.over) {
+      if (p.laser) sx.updateBeam(L, dt);
+      else sx.blast(L);
+    } else p.beam = null;
+  };
+
+  // laser eyes: a continuous beam while the mouse is held
+  sx.updateBeam = (L, dt) => {
+    const p = L.p;
+    if (p.energy <= 1) {
+      p.beam = null;
+      return;
+    }
+    p.energy = Math.max(0, p.energy - 28 * (dt / 1000));
+    const h = G.headOf(p.x, p.y + 12, 0.5, p.facing, true);
+    const ox = h.x + p.facing * 4, oy = h.y - 2;
+    const a = Math.atan2(L.aim.y - oy, L.aim.x - ox);
+    let len = 280, target = null;
+    for (let d = 10; d <= 280; d += 6) {
+      const x = ox + Math.cos(a) * d, y = oy + Math.sin(a) * d;
+      if (sx.inWall(x, y, L.walls)) {
+        len = d;
+        break;
+      }
+      const e = L.enemies.find((q) => !q.dead && Math.hypot(q.x - x, q.y - (q.flyer ? 0 : 22) - y) < (q.r || R) + 2);
+      if (e) {
+        len = d;
+        target = e;
+        break;
+      }
+      const extra = L.beamTargets?.(x, y);
+      if (extra) {
+        len = d;
+        extra.hit(dt);
+        break;
+      }
+    }
+    p.beam = { ox, oy, x: ox + Math.cos(a) * len, y: oy + Math.sin(a) * len };
+    if (target) {
+      target.beamAcc = (target.beamAcc || 0) + dt;
+      if (target.beamAcc > 110) {
+        target.beamAcc = 0;
+        sx.damageEnemy(L, target, 1, Math.cos(a) * 40, Math.sin(a) * 40);
+      }
+    }
+  };
+
+  // ---- enemies ----
+  const TYPES = {
+    guard: { hp: 3, speed: 70, human: true, range: 170, fire: 1500, shot: 320, look: { shirt: "#3a4048", pants: "#22262c" } },
+    thug: { hp: 4, speed: 75, human: true, range: 160, fire: 1400, shot: 330, look: { shirt: "#3a2a22", pants: "#1e1e22" } },
+    merc: { hp: 6, speed: 80, human: true, range: 190, fire: 2000, burst: 3, shot: 360, look: { shirt: "#3e4430", pants: "#2a2e22" } },
+    robot: { hp: 8, speed: 55, robot: true, range: 140, fire: 2300, shot: 300, melee: true, r: 14 },
+    drone: { hp: 3, speed: 110, robot: true, flyer: true, range: 130, fire: 1700, shot: 280, r: 11 },
+    brute: { hp: 14, speed: 70, human: true, charger: true, r: 14, look: { shirt: "#d06a10", pants: "#a05008" } },
+    pyro: { hp: 8, speed: 65, human: true, range: 170, fire: 1900, shot: 240, fireball: true, look: { shirt: "#d06a10", pants: "#a05008" } },
+    clone: { hp: 5, speed: 120, human: true, ally: true, range: 120, fire: 900, shot: 380 },
+  };
+  sx.TYPES = TYPES;
+
+  sx.spawn = (L, type, x, y, extra = {}) => {
+    const T = TYPES[type];
+    const e = {
+      type, x, y, hp: T.hp, maxHp: T.hp, speed: T.speed, human: !!T.human, robot: !!T.robot, flyer: !!T.flyer, ally: !!T.ally,
+      r: T.r || R, fireT: 800 + Math.random() * (T.fire || 1000), flash: 0, kx: 0, ky: 0, facing: -1, seed: Math.random() * 9,
+      state: "move", timer: 0, orbit: Math.random() * 6,
+      look: T.look ? { ...G.randomLook(), ...T.look, hair: G.pick(["kort", "kort", "stekels", "krullen"]) } : null,
+      ...extra,
+    };
+    L.enemies.push(e);
+    return e;
+  };
+
+  sx.updateEnemies = (L, dt) => {
+    const s = dt / 1000;
+    const p = L.p;
+    for (const e of L.enemies) {
+      if (e.dead) continue;
+      const T = TYPES[e.type];
+      e.flash = Math.max(0, e.flash - dt);
+      // allies (clones) target the nearest enemy instead of you
+      let tgt = p;
+      if (e.ally) {
+        tgt = null;
+        let bd = 1e9;
+        for (const q of L.enemies) {
+          if (q.dead || q.ally) continue;
+          const d = Math.hypot(q.x - e.x, q.y - e.y);
+          if (d < bd) {
+            bd = d;
+            tgt = q;
+          }
+        }
+        if (!tgt) tgt = { x: p.x + 40, y: p.y };
+      } else if (L.decoys) {
+        // enemies may go for a clone that is closer than you
+        let bd = Math.hypot(p.x - e.x, p.y - e.y);
+        for (const q of L.enemies) {
+          if (q.dead || !q.ally) continue;
+          const d = Math.hypot(q.x - e.x, q.y - e.y);
+          if (d < bd) {
+            bd = d;
+            tgt = q;
+          }
+        }
+      }
+      const dx = tgt.x - e.x, dy = tgt.y - e.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const see = e.flyer || sx.los(e, tgt, L.walls);
+      e.facing = dx >= 0 ? 1 : -1;
+      let vx = 0, vy = 0;
+      if (T.charger) {
+        e.timer -= dt;
+        if (e.state === "move") {
+          vx = dx / d;
+          vy = dy / d;
+          if (d < 190 && see && e.timer <= 0) {
+            e.state = "wind";
+            e.timer = 550;
+            e.cdx = dx / d;
+            e.cdy = dy / d;
+          }
+        } else if (e.state === "wind") {
+          if (e.timer <= 0) {
+            e.state = "charge";
+            e.timer = 520;
+          }
+        } else if (e.state === "charge") {
+          e.x += e.cdx * 380 * s;
+          e.y += e.cdy * 380 * s;
+          if (!e.ally && Math.hypot(p.x - e.x, p.y - e.y) < e.r + R) sx.hurtPlayer(L, 2, "-2 ❤ BOEM!", e);
+          if (e.timer <= 0) {
+            e.state = "move";
+            e.timer = 1400;
+          }
+        }
+      } else if (e.flyer) {
+        e.orbit += s * 1.2;
+        const ox = tgt.x + Math.cos(e.orbit) * (T.range || 130), oy = tgt.y - 30 + Math.sin(e.orbit) * (T.range || 130) * 0.6;
+        e.x += (ox - e.x) * Math.min(1, s * 1.6);
+        e.y += (oy - e.y) * Math.min(1, s * 1.6);
+      } else {
+        const want = T.range || 150;
+        if (d > want + 30 || !see) {
+          vx = dx / d;
+          vy = dy / d;
+        } else if (d < want - 50) {
+          vx = -dx / d * 0.7;
+          vy = -dy / d * 0.7;
+        } else {
+          // strafe
+          vx = (-dy / d) * Math.sin(e.seed + L.clock / 900) * 0.6;
+          vy = (dx / d) * Math.sin(e.seed + L.clock / 900) * 0.6;
+        }
+        if (T.melee && d < 40) {
+          e.meleeT = (e.meleeT || 0) - dt;
+          if (e.meleeT <= 0) {
+            e.meleeT = 900;
+            if (tgt === p) sx.hurtPlayer(L, 1, "-1 ❤", e);
+            else if (tgt.hp !== undefined) sx.damageEnemy(L, tgt, 2);
+          }
+        }
+      }
+      if (vx || vy) {
+        const ox = e.x, oy = e.y;
+        e.x += vx * e.speed * s;
+        e.y += vy * e.speed * s;
+        if (!e.flyer) {
+          sx.collide(e, e.r, L.walls, L.arena);
+          // stuck: slide along the wall
+          if (Math.hypot(e.x - ox, e.y - oy) < e.speed * s * 0.3) {
+            e.x += (-vy || 0.7) * e.speed * s;
+            e.y += vx * e.speed * s;
+            sx.collide(e, e.r, L.walls, L.arena);
+          }
+        }
+      }
+      // knockback, slamming into walls hurts
+      if (Math.abs(e.kx) + Math.abs(e.ky) > 5) {
+        e.x += e.kx * s;
+        e.y += e.ky * s;
+        const v = Math.hypot(e.kx, e.ky);
+        e.kx *= 1 - Math.min(1, 5 * s);
+        e.ky *= 1 - Math.min(1, 5 * s);
+        if (!e.flyer && sx.collide(e, e.r, L.walls, L.arena) && v > 220) {
+          e.kx = e.ky = 0;
+          sx.damageEnemy(L, e, 2);
+          sx.popup(L, "KRAK!", e.x, e.y - 50, "#ffb040");
+        }
+      }
+      // shooting
+      if (T.fire && !T.charger && see && d < (T.range || 150) + 120) {
+        e.fireT -= dt;
+        if (e.fireT <= 0) {
+          e.fireT = T.fire * (0.8 + Math.random() * 0.4) * (L.fireMul || 1);
+          const n = T.burst || 1;
+          for (let i = 0; i < n; i++) {
+            const a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + (Math.random() - 0.5) * 0.12 + (i - (n - 1) / 2) * 0.08;
+            const oy = e.flyer ? e.y : e.y - 26;
+            L.shots.push({ x: e.x + Math.cos(a) * 14, y: oy, vx: Math.cos(a) * T.shot, vy: Math.sin(a) * T.shot, ally: e.ally, fireball: T.fireball, laser: e.robot, life: 2000 });
+          }
+        }
+      }
+    }
+    L.enemies = L.enemies.filter((e) => !e.dead);
+  };
+
+  sx.updateProjectiles = (L, dt) => {
+    const s = dt / 1000;
+    const p = L.p;
+    for (const sh of L.shots) {
+      sh.x += sh.vx * s;
+      sh.y += sh.vy * s;
+      sh.life -= dt;
+      if (sh.life <= 0 || sx.inWall(sh.x, sh.y, L.walls) || sh.x < 0 || sh.x > W || sh.y < 30 || sh.y > H) {
+        sh.done = true;
+        if (sh.fireball) L.booms.push({ x: sh.x, y: sh.y, r: 18, life: 300 });
+        continue;
+      }
+      if (sh.ally) {
+        for (const e of L.enemies) {
+          if (e.dead || e.ally || Math.hypot(e.x - sh.x, e.y - (e.flyer ? 0 : 22) - sh.y) > e.r + 3) continue;
+          sh.done = true;
+          sx.damageEnemy(L, e, 1, sh.vx * 0.15, sh.vy * 0.15);
+          break;
+        }
+        continue;
+      }
+      if (Math.hypot(p.x - sh.x, p.y - 22 - sh.y) < R + 3) {
+        sh.done = true;
+        sx.hurtPlayer(L, 1, undefined, { x: sh.x - sh.vx, y: sh.y - sh.vy });
+        continue;
+      }
+      for (const e of L.enemies) {
+        if (e.dead || !e.ally || Math.hypot(e.x - sh.x, e.y - 22 - sh.y) > e.r + 3) continue;
+        sh.done = true;
+        sx.damageEnemy(L, e, 1);
+        break;
+      }
+      if (!sh.done && L.shotHits?.(sh)) sh.done = true;
+    }
+    L.shots = L.shots.filter((sh) => !sh.done);
+    for (const b of L.blasts) {
+      b.x += b.vx * s;
+      b.y += b.vy * s;
+      b.life -= dt;
+      if (b.life <= 0 || sx.inWall(b.x, b.y, L.walls) || b.x < 0 || b.x > W || b.y < 30 || b.y > H) {
+        b.done = true;
+        if (b.fire) sx.explode(L, b.x, b.y, 34, 1);
+        continue;
+      }
+      for (const e of L.enemies) {
+        if (e.dead || e.ally || Math.hypot(e.x - b.x, e.y - (e.flyer ? 0 : 22) - b.y) > e.r + 4) continue;
+        b.done = true;
+        sx.damageEnemy(L, e, b.dmg, b.vx * 0.35, b.vy * 0.35);
+        if (b.fire) sx.explode(L, b.x, b.y, 34, 1);
+        break;
+      }
+      if (!b.done && L.blastHits?.(b)) b.done = true;
+    }
+    L.blasts = L.blasts.filter((b) => !b.done);
+    for (const bm of L.booms) bm.life -= dt;
+    L.booms = L.booms.filter((bm) => bm.life > 0);
+    L.popups = G.updatePopups(L.popups, dt);
+  };
+
+  sx.explode = (L, x, y, r, dmg) => {
+    L.booms.push({ x, y, r, life: 380 });
+    for (const e of L.enemies) if (!e.dead && !e.ally && Math.hypot(e.x - x, e.y - 20 - y) < r + e.r) sx.damageEnemy(L, e, dmg, (e.x - x) * 4, (e.y - y) * 4);
+  };
+
+  // ---- drawing ----
+  sx.drawEnemy = (ctx, e, t, L) => {
+    if (e.robot && e.flyer) return sx.drawDrone(ctx, e.x, e.y, t, { flash: e.flash > 0 });
+    if (e.robot) return sx.drawRobot(ctx, e.x, e.y, 0.55, t, { flash: e.flash > 0, facing: e.facing, seed: e.seed, alert: true });
+    if (e.ally) return sx.drawSuper(ctx, e.x, e.y, 0.46, L.p.side, { t, facing: e.facing, flash: e.flash > 0, pose: "walk", armAngle: 0 });
+    const ang = Math.atan2(L.p.y - e.y, L.p.x - e.x);
+    const charging = e.state === "wind" || e.state === "charge";
+    const hand = G.drawKid(ctx, e.x, e.y, 0.48, e.look, { adult: true, t, facing: e.facing, pose: "walk", flash: e.flash > 0, angry: true, armAngle: charging ? -1 : G.clamp(e.facing === 1 ? ang : Math.PI - ang, -1.3, 1) });
+    if (TYPES[e.type].fire && !TYPES[e.type].fireball) {
+      if (e.type === "merc") G.drawRifle(ctx, hand, ang, e.facing, 0.5, false);
+      else G.drawPistol(ctx, hand.x, hand.y, ang, 0.6, "#2a2c30");
+    }
+    if (TYPES[e.type].fireball) {
+      ctx.fillStyle = `rgba(255,${120 + Math.random() * 80},30,0.8)`;
+      ctx.beginPath();
+      ctx.arc(hand.x, hand.y, 4 + Math.random() * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (e.state === "wind") {
+      ctx.fillStyle = "#ff4040";
+      ctx.font = "bold 18px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", e.x, e.y - 52);
+    }
+  };
+
+  sx.drawCorpse = (ctx, e, t) => {
+    if (e.robot) return sx.drawWreck(ctx, e.x, e.y, 0.7);
+    if (e.ally) return sx.drawSuper(ctx, e.x, e.y, 0.46, G.side, { t, facing: e.facing, pose: "down", noCape: true });
+    G.drawKid(ctx, e.x, e.y, 0.48, e.look, { adult: true, t, facing: e.facing, pose: "down", dizzy: true });
+  };
+
+  sx.drawPlayer = (ctx, L, t, o = {}) => {
+    const p = L.p;
+    const ang = Math.atan2(L.aim.y - (p.y - 30), L.aim.x - p.x);
+    const punching = p.punchAnim > 0;
+    ctx.globalAlpha = p.invuln > 0 && Math.floor(t * 12) % 2 ? 0.55 : 1;
+    const arm = punching ? G.clamp(p.facing === 1 ? ang : Math.PI - ang, -1.4, 1.2) : o.armAngle ?? (G.mouseDown ? G.clamp(p.facing === 1 ? ang : Math.PI - ang, -1.4, 1.2) : undefined);
+    const hand = sx.drawSuper(ctx, p.x, p.y + 12, o.s || 0.5, p.side, { t, facing: p.facing, pose: p.moving ? "walk" : "stand", armAngle: arm, flying: o.flying });
+    ctx.globalAlpha = 1;
+    if (punching) {
+      ctx.strokeStyle = "rgba(255,255,255,0.6)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 20, 34, ang - 0.7, ang + 0.7);
+      ctx.stroke();
+    }
+    if (p.beam) {
+      const col = p.side === "schurk" ? "255,60,60" : "255,80,40";
+      ctx.strokeStyle = `rgba(${col},0.45)`;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(p.beam.ox, p.beam.oy);
+      ctx.lineTo(p.beam.x, p.beam.y);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,240,200,0.95)";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,200,120,0.8)";
+      ctx.beginPath();
+      ctx.arc(p.beam.x, p.beam.y, 5 + Math.random() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (G.mouseDown || p.blastT > 100) {
+      ctx.fillStyle = sx.blastColor(p.side);
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.arc(hand.x, hand.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    return hand;
+  };
+
+  sx.renderCombat = (ctx, L, t, o = {}) => {
+    for (const c of L.corpses) sx.drawCorpse(ctx, c, t);
+    const list = [...L.enemies.filter((e) => !e.flyer)];
+    list.sort((a, b) => a.y - b.y);
+    let drewPlayer = false;
+    for (const e of list) {
+      if (!drewPlayer && e.y > L.p.y && !o.noPlayer) {
+        sx.drawPlayer(ctx, L, t, o);
+        drewPlayer = true;
+      }
+      sx.drawEnemy(ctx, e, t, L);
+    }
+    if (!drewPlayer && !o.noPlayer) sx.drawPlayer(ctx, L, t, o);
+    for (const e of L.enemies) if (e.flyer) sx.drawEnemy(ctx, e, t, L);
+    for (const e of L.enemies) {
+      if (e.hp >= e.maxHp || e.ally) continue;
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(e.x - 14, e.y - (e.flyer ? 20 : 60), 28, 3);
+      ctx.fillStyle = e.robot ? "#e0b020" : "#d03030";
+      ctx.fillRect(e.x - 14, e.y - (e.flyer ? 20 : 60), 28 * Math.max(0, e.hp / e.maxHp), 3);
+    }
+    for (const sh of L.shots) {
+      if (sh.fireball) {
+        ctx.fillStyle = `rgba(255,${130 + Math.random() * 80},30,0.95)`;
+        ctx.beginPath();
+        ctx.arc(sh.x, sh.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sh.laser) {
+        ctx.strokeStyle = "#ff3030";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(sh.x, sh.y);
+        ctx.lineTo(sh.x - sh.vx * 0.03, sh.y - sh.vy * 0.03);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = sh.ally ? sx.blastColor(G.side) : "#ffe080";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sh.x, sh.y);
+        ctx.lineTo(sh.x - sh.vx * 0.025, sh.y - sh.vy * 0.025);
+        ctx.stroke();
+      }
+    }
+    for (const b of L.blasts) {
+      const col = b.fire ? "#ff7020" : sx.blastColor(L.p.side);
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.arc(b.x - b.vx * 0.015, b.y - b.vy * 0.015, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const bm of L.booms) {
+      const k = bm.life / 420;
+      ctx.fillStyle = `rgba(255,${120 + k * 100},40,${0.75 * k})`;
+      ctx.beginPath();
+      ctx.arc(bm.x, bm.y, bm.r * (1.3 - k * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(60,55,50,${0.4 * k})`;
+      ctx.beginPath();
+      ctx.arc(bm.x, bm.y - 10 * (1 - k), bm.r * (1.5 - k * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(L.aim.x, L.aim.y, 8, 0, Math.PI * 2);
+    ctx.moveTo(L.aim.x - 12, L.aim.y);
+    ctx.lineTo(L.aim.x - 4, L.aim.y);
+    ctx.moveTo(L.aim.x + 4, L.aim.y);
+    ctx.lineTo(L.aim.x + 12, L.aim.y);
+    ctx.stroke();
+  };
+
+  sx.drawHud = (ctx, L, extra) => {
+    const p = L.p;
+    if (L.flash > 0) {
+      ctx.fillStyle = `rgba(160,10,10,${0.35 * (L.flash / 300)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.fillStyle = "#d84848";
+    ctx.font = "15px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("❤".repeat(Math.max(0, Math.ceil(p.hp))), 12, 22);
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(12, 28, 110, 6);
+    ctx.fillStyle = p.laser ? "#ff6a3a" : sx.blastColor(p.side);
+    ctx.fillRect(12, 28, 110 * (p.energy / 100), 6);
+    if (extra) {
+      ctx.fillStyle = "#e8e4dc";
+      ctx.font = "bold 13px Segoe UI, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(extra, W - 12, 22);
+    }
+    G.drawPopups(ctx, L.popups);
+  };
+
+  // finish helper: banner then complete
+  sx.updateWin = (L, dt) => {
+    if (!L.won) return false;
+    L.won -= dt;
+    L.popups = G.updatePopups(L.popups, dt);
+    if (L.won <= 0 && !L.over) {
+      L.over = true;
+      L.api.complete();
+    }
+    return true;
+  };
+})();
