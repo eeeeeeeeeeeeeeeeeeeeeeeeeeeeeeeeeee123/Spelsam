@@ -311,7 +311,7 @@
       p.beam = null;
       return;
     }
-    p.energy = Math.max(0, p.energy - 28 * (dt / 1000));
+    p.energy = Math.max(0, p.energy - 22 * (dt / 1000));
     const h = G.headOf(p.x, p.y + 12, 0.5, p.facing, true);
     const ox = h.x + p.facing * 4, oy = h.y - 2;
     const a = Math.atan2(L.aim.y - oy, L.aim.x - ox);
@@ -343,6 +343,64 @@
         sx.damageEnemy(L, target, 1, Math.cos(a) * 40, Math.sin(a) * 40);
       }
     }
+  };
+
+  // ---- path finding: a distance field towards the player, around walls ----
+  const FC = 12;
+  const FGW = Math.ceil(W / FC), FGH = Math.ceil(H / FC);
+  sx.flowField = (L) => {
+    if (!L._open || L._openWalls !== L.walls) {
+      L._openWalls = L.walls;
+      L._open = new Uint8Array(FGW * FGH);
+      const a = L.arena;
+      for (let gy = 0; gy < FGH; gy++)
+        for (let gx = 0; gx < FGW; gx++) {
+          const x = gx * FC + FC / 2, y = gy * FC + FC / 2;
+          let ok = x > a.x + 6 && x < a.x + a.w - 6 && y > a.y + 6 && y < a.y + a.h - 6;
+          if (ok) for (const w of L.walls) if (x > w.x - 9 && x < w.x + w.w + 9 && y > w.y - 9 && y < w.y + w.h + 9) ok = false;
+          L._open[gy * FGW + gx] = ok ? 1 : 0;
+        }
+    }
+    const dist = new Int16Array(FGW * FGH).fill(-1);
+    const p = L.p;
+    const sxc = G.clamp(Math.floor(p.x / FC), 0, FGW - 1), syc = G.clamp(Math.floor(p.y / FC), 0, FGH - 1);
+    const q = [syc * FGW + sxc];
+    dist[q[0]] = 0;
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i], cx = c % FGW, cy = (c - cx) / FGW;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= FGW || ny >= FGH) continue;
+        const n = ny * FGW + nx;
+        if (dist[n] >= 0 || !L._open[n]) continue;
+        dist[n] = dist[c] + 1;
+        q.push(n);
+      }
+    }
+    L._flow = dist;
+  };
+  // direction to walk for an enemy at e that cannot see the player
+  sx.flowDir = (L, e) => {
+    const f = L._flow;
+    if (!f) return null;
+    const gx = Math.floor(e.x / FC), gy = Math.floor(e.y / FC);
+    let best = f[gy * FGW + gx];
+    if (best < 0) best = 1e9;
+    let tx = null, ty = null;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const nx = gx + dx, ny = gy + dy;
+      if (nx < 0 || ny < 0 || nx >= FGW || ny >= FGH) continue;
+      if (dx && dy && (!L._open[gy * FGW + nx] || !L._open[ny * FGW + gx])) continue;
+      const v = f[ny * FGW + nx];
+      if (v >= 0 && v < best) {
+        best = v;
+        tx = nx * FC + FC / 2;
+        ty = ny * FC + FC / 2;
+      }
+    }
+    if (tx === null) return null;
+    const d = Math.hypot(tx - e.x, ty - e.y) || 1;
+    return { x: (tx - e.x) / d, y: (ty - e.y) / d };
   };
 
   // ---- enemies ----
@@ -377,6 +435,13 @@
   sx.updateEnemies = (L, dt) => {
     const s = dt / 1000;
     const p = L.p;
+    if (L.walls.length) {
+      L._flowT = (L._flowT || 0) - dt;
+      if (L._flowT <= 0) {
+        L._flowT = 300;
+        sx.flowField(L);
+      }
+    }
     for (const e of L.enemies) {
       if (e.dead) continue;
       const T = TYPES[e.type];
@@ -420,8 +485,9 @@
       if (T.charger) {
         e.timer -= dt;
         if (e.state === "move") {
-          vx = dx / d;
-          vy = dy / d;
+          const fd = !see && tgt === p && L.walls.length ? sx.flowDir(L, e) : null;
+          vx = fd ? fd.x : dx / d;
+          vy = fd ? fd.y : dy / d;
           if (d < 190 && see && e.timer <= 0) {
             e.state = "wind";
             e.timer = 550;
@@ -449,7 +515,11 @@
         e.y += (oy - e.y) * Math.min(1, s * 1.6);
       } else {
         const want = T.range || 150;
-        if (d > want + 30 || !see) {
+        const fd = !see && tgt === p && L.walls.length ? sx.flowDir(L, e) : null;
+        if (fd) {
+          vx = fd.x;
+          vy = fd.y;
+        } else if (d > want + 30 || !see) {
           vx = dx / d;
           vy = dy / d;
         } else if (d < want - 50) {
@@ -838,7 +908,7 @@
         e.blastAnim = 200;
         const a0 = Math.atan2(dy + 0, dx);
         const offs = e.fan && Math.random() < 0.45 ? [-0.22, 0, 0.22] : [0];
-        for (const off of offs) L.shots.push({ x: e.x + Math.cos(a0) * 14, y: e.y - 26, vx: Math.cos(a0 + off) * 360, vy: Math.sin(a0 + off) * 360, color: sx.blastColor(e.side), life: 2000 });
+        for (const off of offs) L.shots.push({ x: e.x + Math.cos(a0) * 14, y: e.y - 26, vx: Math.cos(a0 + off) * (e.shotSpeed || 360), vy: Math.sin(a0 + off) * (e.shotSpeed || 360), color: e.fireball ? null : e.shotColor || sx.blastColor(e.side), fireball: !!e.fireball, life: 2000 });
       }
     }
     // lightning storm
