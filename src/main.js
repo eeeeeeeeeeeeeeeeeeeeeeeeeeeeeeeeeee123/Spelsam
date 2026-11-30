@@ -47,6 +47,24 @@
         },
       },
     },
+    {
+      name: "Hoofdstuk 5: Superkrachten (31–40 jaar)",
+      short: "H5",
+      levels: [G.c5level1, ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G.sideSlot(n))],
+      win: {
+        get title() {
+          return G.side === "schurk" ? "🦹 De stad is van jou!" : "🦸 De stad is gered!";
+        },
+        get emoji() {
+          return (G.SIDES[G.side] || G.SIDES.held).emoji;
+        },
+        get text() {
+          return G.side === "schurk"
+            ? "Je bent 40 en de gevreesdste superschurk ter wereld. Speel opnieuw om te zien hoe het als held afloopt!"
+            : "Je bent 40 en de grootste held die de stad ooit had. Speel opnieuw om te zien hoe het als schurk afloopt!";
+        },
+      },
+    },
   ];
 
   const canvas = document.getElementById("gameCanvas");
@@ -395,6 +413,7 @@
   onButton("chapter2Btn", () => startChapter(1));
   onButton("chapter3Btn", () => startChapter(2));
   onButton("chapter4Btn", () => startChapter(3));
+  onButton("chapter5Btn", () => startChapter(4));
   onButton("appearanceBtn", showCreator);
   onButton("creatorDoneBtn", () => {
     G.setAppearance(draft);

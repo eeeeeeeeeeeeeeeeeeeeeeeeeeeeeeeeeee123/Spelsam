@@ -355,6 +355,9 @@
     brute: { hp: 14, speed: 70, human: true, charger: true, r: 14, look: { shirt: "#d06a10", pants: "#a05008" } },
     pyro: { hp: 8, speed: 65, human: true, range: 170, fire: 1900, shot: 240, fireball: true, look: { shirt: "#d06a10", pants: "#a05008" } },
     clone: { hp: 5, speed: 120, human: true, ally: true, range: 120, fire: 900, shot: 380 },
+    // handled by the level or by sx.updateRival
+    rival: { hp: 34, human: true, custom: true, r: 13 },
+    custom: { hp: 10, custom: true, r: 20 },
   };
   sx.TYPES = TYPES;
 
@@ -378,6 +381,11 @@
       if (e.dead) continue;
       const T = TYPES[e.type];
       e.flash = Math.max(0, e.flash - dt);
+      if (T.custom) {
+        if (e.type === "rival") sx.updateRival(L, e, dt);
+        else e.update?.(L, e, dt);
+        continue;
+      }
       // allies (clones) target the nearest enemy instead of you
       let tgt = p;
       if (e.ally) {
@@ -571,6 +579,7 @@
 
   // ---- drawing ----
   sx.drawEnemy = (ctx, e, t, L) => {
+    if (e.draw) return e.draw(ctx, e, t, L);
     if (e.robot && e.flyer) return sx.drawDrone(ctx, e.x, e.y, t, { flash: e.flash > 0 });
     if (e.robot) return sx.drawRobot(ctx, e.x, e.y, 0.55, t, { flash: e.flash > 0, facing: e.facing, seed: e.seed, alert: true });
     if (e.ally) return sx.drawSuper(ctx, e.x, e.y, 0.46, L.p.side, { t, facing: e.facing, flash: e.flash > 0, pose: "walk", armAngle: 0 });
@@ -596,6 +605,7 @@
   };
 
   sx.drawCorpse = (ctx, e, t) => {
+    if (e.drawDead) return e.drawDead(ctx, e, t);
     if (e.robot) return sx.drawWreck(ctx, e.x, e.y, 0.7);
     if (e.ally) return sx.drawSuper(ctx, e.x, e.y, 0.46, G.side, { t, facing: e.facing, pose: "down", noCape: true });
     G.drawKid(ctx, e.x, e.y, 0.48, e.look, { adult: true, t, facing: e.facing, pose: "down", dizzy: true });
@@ -668,6 +678,16 @@
         ctx.fillStyle = `rgba(255,${130 + Math.random() * 80},30,0.95)`;
         ctx.beginPath();
         ctx.arc(sh.x, sh.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sh.color) {
+        ctx.fillStyle = sh.color;
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(sh.x - sh.vx * 0.015, sh.y - sh.vy * 0.015, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(sh.x, sh.y, 4.5, 0, Math.PI * 2);
         ctx.fill();
       } else if (sh.laser) {
         ctx.strokeStyle = "#ff3030";
@@ -744,6 +764,155 @@
       ctx.fillText(extra, W - 12, 22);
     }
     G.drawPopups(ctx, L.popups);
+  };
+
+  // ---- a super-powered opponent (duels and bosses) ----
+  sx.spawnRival = (L, x, y, side, o = {}) => {
+    const hp = o.hp ?? 34;
+    const base = G.randomLook();
+    const look = side === "schurk"
+      ? { ...base, shirt: "#2a1830", pants: "#140c18", hair: "kort", hairColor: "#141010" }
+      : { ...base, shirt: "#1d3b80", pants: "#152a5c", hair: "kort", hairColor: "#c09040" };
+    return sx.spawn(L, "rival", x, y, {
+      side, hp, maxHp: hp, look, flyer: false, blastT: 1400, dashT: 2600, wind: 0, dashLeft: 0,
+      strikeT: 2600, rage: false, name: o.name || (side === "schurk" ? "De Schurk" : "De Held"),
+      rate: o.rate || 1, storm: !!o.storm, fan: o.fan ?? true,
+      draw: (ctx, e, t) => {
+        sx.drawSuper(ctx, e.x, e.y + 12, 0.52, e.side, { t, facing: e.facing, look: e.look, flash: e.flash > 0, pose: e.dashLeft > 0 ? "stand" : "walk", armAngle: e.wind > 0 || e.dashLeft > 0 ? -0.2 : e.blastAnim > 0 ? 0 : undefined, flying: e.dashLeft > 0, angry: true });
+        if (e.wind > 0) {
+          ctx.fillStyle = "#ff4040";
+          ctx.font = "bold 20px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("!", e.x, e.y - 52);
+        }
+      },
+      drawDead: (ctx, e, t) => sx.drawSuper(ctx, e.x, e.y + 12, 0.52, e.side, { t, facing: e.facing, look: e.look, pose: "down", noCape: true }),
+      ...o,
+    });
+  };
+
+  sx.updateRival = (L, e, dt) => {
+    const s = dt / 1000;
+    const p = L.p;
+    const dx = p.x - e.x, dy = p.y - e.y;
+    const d = Math.hypot(dx, dy) || 1;
+    e.facing = dx >= 0 ? 1 : -1;
+    e.blastAnim = Math.max(0, (e.blastAnim || 0) - dt);
+    if (!e.rage && e.hp < e.maxHp / 2) {
+      e.rage = true;
+      sx.popup(L, `${e.name} wordt woedend!`, e.x, e.y - 60, "#ff8a3a");
+    }
+    const rate = e.rate * (e.rage ? 1.35 : 1);
+    // dash attack
+    if (e.wind > 0) {
+      e.wind -= dt;
+      if (e.wind <= 0) {
+        e.dashLeft = 340;
+        e.ddx = dx / d;
+        e.ddy = dy / d;
+      }
+    } else if (e.dashLeft > 0) {
+      e.dashLeft -= dt;
+      e.x += e.ddx * 540 * s;
+      e.y += e.ddy * 540 * s;
+      if (Math.hypot(p.x - e.x, p.y - e.y) < 26 && !e.dashHit) {
+        e.dashHit = true;
+        sx.hurtPlayer(L, 2, "-2 ❤ VUISTSLAG!", e);
+      }
+    } else {
+      e.dashHit = false;
+      // circle around you at a distance
+      const want = 175;
+      const k = d > want + 30 ? 1 : d < want - 40 ? -0.8 : 0;
+      const side = Math.sin(L.clock / 1300 + e.seed) > 0 ? 1 : -1;
+      e.x += ((dx / d) * k + (-dy / d) * side * 0.8) * 110 * s;
+      e.y += ((dy / d) * k + (dx / d) * side * 0.8) * 110 * s;
+      e.dashT -= dt * rate;
+      if (e.dashT <= 0 && d < 280) {
+        e.dashT = 3000;
+        e.wind = 480;
+      }
+      e.blastT -= dt * rate;
+      if (e.blastT <= 0) {
+        e.blastT = 1250;
+        e.blastAnim = 200;
+        const a0 = Math.atan2(dy + 0, dx);
+        const offs = e.fan && Math.random() < 0.45 ? [-0.22, 0, 0.22] : [0];
+        for (const off of offs) L.shots.push({ x: e.x + Math.cos(a0) * 14, y: e.y - 26, vx: Math.cos(a0 + off) * 360, vy: Math.sin(a0 + off) * 360, color: sx.blastColor(e.side), life: 2000 });
+      }
+    }
+    // lightning storm
+    if (e.storm) {
+      e.strikeT -= dt * rate;
+      if (e.strikeT <= 0) {
+        e.strikeT = 2400;
+        L.strikes = L.strikes || [];
+        L.strikes.push({ x: p.x + (Math.random() - 0.5) * 30, y: p.y, warn: 900 });
+        if (e.rage) L.strikes.push({ x: p.x + (Math.random() - 0.5) * 160, y: p.y + (Math.random() - 0.5) * 100, warn: 900 });
+      }
+    }
+    // knockback from your punches
+    e.x += e.kx * s;
+    e.y += e.ky * s;
+    e.kx *= 1 - Math.min(1, 5 * s);
+    e.ky *= 1 - Math.min(1, 5 * s);
+    const a = L.arena;
+    e.x = G.clamp(e.x, a.x + 14, a.x + a.w - 14);
+    e.y = G.clamp(e.y, a.y + 30, a.y + a.h - 14);
+  };
+
+  // lightning strikes queued by a storm rival
+  sx.updateStrikes = (L, dt) => {
+    if (!L.strikes) return;
+    for (const k of L.strikes) {
+      k.warn -= dt;
+      if (k.warn <= 0 && !k.fired) {
+        k.fired = true;
+        k.life = 250;
+        G.fx.shake(4, 150);
+        if (Math.hypot(L.p.x - k.x, L.p.y - k.y) < 36) sx.hurtPlayer(L, 2, "-2 ❤ BLIKSEM!");
+      } else if (k.fired) k.life -= dt;
+    }
+    L.strikes = L.strikes.filter((k) => !k.fired || k.life > 0);
+  };
+  sx.drawStrikes = (ctx, L, t) => {
+    if (!L.strikes) return;
+    for (const k of L.strikes) {
+      if (!k.fired) {
+        ctx.strokeStyle = `rgba(160,200,255,${0.5 + 0.4 * Math.sin(t * 25)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(k.x, k.y, 36, 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = "rgba(230,240,255,0.95)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        let x = k.x, y = 0;
+        ctx.moveTo(x, y);
+        while (y < k.y) {
+          y += 30;
+          x = k.x + (Math.random() - 0.5) * 26;
+          ctx.lineTo(x, Math.min(y, k.y));
+        }
+        ctx.stroke();
+        ctx.fillStyle = "rgba(200,220,255,0.35)";
+        ctx.beginPath();
+        ctx.ellipse(k.x, k.y, 40, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+
+  sx.drawBossBar = (ctx, name, hp, max, color = "#c03030") => {
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(W / 2 - 120, 8, 240, 10);
+    ctx.fillStyle = color;
+    ctx.fillRect(W / 2 - 120, 8, 240 * Math.max(0, hp / max), 10);
+    ctx.fillStyle = "#e8e4dc";
+    ctx.font = "bold 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(name, W / 2, 30);
   };
 
   // finish helper: banner then complete
