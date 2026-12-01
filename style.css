@@ -409,3 +409,16 @@ button.link {
   border: none;
   box-shadow: none;
 }
+
+.menu .chapters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.menu .chapters button {
+  margin-top: 0;
+  padding: 8px 6px;
+  font-size: 0.86rem;
+}

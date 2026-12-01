@@ -166,6 +166,7 @@
     punchT: 0, punchAnim: 0, blastT: 0,
     laser: !!o.laser, fire: !!o.fire, beam: null,
     speed: o.speed ?? 165,
+    stamina: 100,
     kx: 0, ky: 0,
   });
 
@@ -186,9 +187,20 @@
 
   sx.popup = (L, text, x, y, color = "#fff") => L.popups.push({ text, x, y, color, life: 1100 });
 
+  sx.blocking = (L) => !!(L.canBlock && G.held.block && L.p.stamina > 0 && !L.over && !L.won);
   sx.hurtPlayer = (L, dmg = 1, text, from) => {
     const p = L.p;
     if (p.invuln > 0 || L.over || L.won) return;
+    if (from && sx.blocking(L) && (from.x - p.x) * p.facing > -12) {
+      p.stamina = Math.max(0, p.stamina - 22 * dmg);
+      p.invuln = 250;
+      G.fx.sparks(p.x + p.facing * 14, p.y - 28, 6, "#fff0c0");
+      sx.popup(L, p.stamina > 0 ? "Geblokt!" : "Dekking kapot!", p.x, p.y - 50, "#9fd3ff");
+      const d = Math.hypot(p.x - from.x, p.y - from.y) || 1;
+      p.kx += ((p.x - from.x) / d) * 90;
+      p.ky += ((p.y - from.y) / d) * 90;
+      return;
+    }
     p.hp -= dmg;
     p.invuln = 800;
     L.flash = 300;
@@ -213,6 +225,7 @@
     e.kx += kx;
     e.ky += ky;
     if (e.robot) G.fx.sparks(e.x, e.y - 30 * (e.s || 0.5), 8);
+    if (e.bleeds) G.fx.bleed(e.x, e.y, 16, { n: 12, scale: 1.1 });
     if (e.hp <= 0) {
       e.dead = true;
       if (e.robot) {
@@ -239,7 +252,7 @@
       if (e.dead) continue;
       const d = Math.hypot(e.x - p.x, e.y - p.y);
       const da = Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - p.y, e.x - p.x) - a), Math.cos(Math.atan2(e.y - p.y, e.x - p.x) - a)));
-      if (d < (e.r || R) + 34 && (da < 1.0 || d < 20)) {
+      if (d < (e.r || R) + (L.meleeRange || 34) && (da < (L.meleeArc || 1.0) || d < 20)) {
         sx.damageEnemy(L, e, L.punchDmg || 3, Math.cos(a) * 340, Math.sin(a) * 340);
         hit = true;
       }
@@ -251,6 +264,16 @@
   sx.blast = (L) => {
     const p = L.p;
     if (L.over || L.won || p.blastT > 0 || p.laser) return;
+    if (L.missile) {
+      const m = L.missile;
+      if (p.energy < m.cost) return;
+      p.energy -= m.cost;
+      p.blastT = m.cd;
+      const ox = p.x, oy = p.y - 30;
+      const a = Math.atan2(L.aim.y - oy, L.aim.x - ox);
+      L.blasts.push({ x: ox + Math.cos(a) * 14, y: oy + Math.sin(a) * 14, vx: Math.cos(a) * m.speed, vy: Math.sin(a) * m.speed, dmg: m.dmg, kind: m.kind, life: m.life || 900, rot: 0 });
+      return;
+    }
     const cost = p.fire ? 14 : 12;
     if (p.energy < cost) return;
     p.energy -= cost;
@@ -286,7 +309,9 @@
     const mx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
     const my = (G.held.down ? 1 : 0) - (G.held.up ? 1 : 0);
     p.moving = !!(mx || my);
-    const sp = p.speed * (o.speedMul || 1);
+    const blocking = sx.blocking(L);
+    p.stamina = Math.min(100, Math.max(0, (p.stamina ?? 100) + (blocking ? -6 : 22) * s));
+    const sp = p.speed * (o.speedMul || 1) * (blocking ? 0.5 : 1);
     if (p.moving) {
       const len = Math.hypot(mx, my);
       p.x += (mx / len) * sp * s;
@@ -530,14 +555,32 @@
           vx = (-dy / d) * Math.sin(e.seed + L.clock / 900) * 0.6;
           vy = (dx / d) * Math.sin(e.seed + L.clock / 900) * 0.6;
         }
-        if (T.melee && d < 40) {
-          e.meleeT = (e.meleeT || 0) - dt;
-          if (e.meleeT <= 0) {
-            e.meleeT = 900;
-            if (tgt === p) sx.hurtPlayer(L, 1, "-1 ❤", e);
-            else if (tgt.hp !== undefined) sx.damageEnemy(L, tgt, 2);
+        if (T.melee) {
+          const reach = T.reach || 40;
+          if (e.mw > 0) {
+            // visible wind-up, then the blow lands if you are still close
+            e.mw -= dt;
+            if (e.mw <= 0) {
+              e.meleeT = T.meleeCd || 900;
+              e.swingAnim = 180;
+              if (d < reach + 16) {
+                if (tgt === p) sx.hurtPlayer(L, T.dmg || 1, undefined, e);
+                else if (tgt.hp !== undefined) sx.damageEnemy(L, tgt, 2);
+              }
+            }
+          } else if (d < reach) {
+            e.meleeT = (e.meleeT || 0) - dt;
+            if (e.meleeT <= 0) {
+              if (T.windup) e.mw = T.windup;
+              else {
+                e.meleeT = 900;
+                if (tgt === p) sx.hurtPlayer(L, T.dmg || 1, "-1 ❤", e);
+                else if (tgt.hp !== undefined) sx.damageEnemy(L, tgt, 2);
+              }
+            }
           }
         }
+        e.swingAnim = Math.max(0, (e.swingAnim || 0) - dt);
       }
       if (vx || vy) {
         const ox = e.x, oy = e.y;
@@ -575,7 +618,7 @@
           for (let i = 0; i < n; i++) {
             const a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + (Math.random() - 0.5) * 0.12 + (i - (n - 1) / 2) * 0.08;
             const oy = e.flyer ? e.y : e.y - 26;
-            L.shots.push({ x: e.x + Math.cos(a) * 14, y: oy, vx: Math.cos(a) * T.shot, vy: Math.sin(a) * T.shot, ally: e.ally, fireball: T.fireball, laser: e.robot, life: 2000 });
+            L.shots.push({ x: e.x + Math.cos(a) * 14, y: oy, vx: Math.cos(a) * T.shot, vy: Math.sin(a) * T.shot, ally: e.ally, fireball: T.fireball, laser: e.robot, kind: T.shotKind, life: 2000 });
           }
         }
       }
@@ -674,6 +717,75 @@
     }
   };
 
+  // thrown weapons and arrows
+  sx.drawProjectile = (ctx, b, clock) => {
+    const a = Math.atan2(b.vy, b.vx);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    if (b.kind === "arrow") {
+      ctx.rotate(a);
+      ctx.strokeStyle = "#8a6a3a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(6, 0);
+      ctx.stroke();
+      ctx.fillStyle = "#c8ccd4";
+      ctx.beginPath();
+      ctx.moveTo(6, -3);
+      ctx.lineTo(11, 0);
+      ctx.lineTo(6, 3);
+      ctx.fill();
+      ctx.fillStyle = "#e8e4dc";
+      ctx.fillRect(-15, -3, 4, 6);
+    } else if (b.kind === "axe") {
+      ctx.rotate(clock / 50);
+      ctx.fillStyle = "#6a4a2a";
+      ctx.fillRect(-9, -1.5, 18, 3);
+      ctx.fillStyle = "#b0b6c0";
+      ctx.beginPath();
+      ctx.moveTo(4, -1);
+      ctx.quadraticCurveTo(8, -9, 12, -8);
+      ctx.lineTo(12, 6);
+      ctx.quadraticCurveTo(8, 6, 5, 1);
+      ctx.fill();
+    } else if (b.kind === "shuriken") {
+      ctx.rotate(clock / 30);
+      ctx.fillStyle = "#c8ccd4";
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 ? 2 : 7;
+        const aa = (i / 8) * Math.PI * 2;
+        ctx.lineTo(Math.cos(aa) * r, Math.sin(aa) * r);
+      }
+      ctx.fill();
+    } else if (b.kind === "spear") {
+      ctx.rotate(a);
+      ctx.fillStyle = "#6a4a2a";
+      ctx.fillRect(-22, -1.5, 30, 3);
+      ctx.fillStyle = "#c8ccd4";
+      ctx.beginPath();
+      ctx.moveTo(8, -4);
+      ctx.lineTo(16, 0);
+      ctx.lineTo(8, 4);
+      ctx.fill();
+    } else if (b.kind === "fire") {
+      ctx.fillStyle = `rgba(255,${140 + Math.random() * 80},40,0.9)`;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (b.kind === "ice") {
+      ctx.rotate(a);
+      ctx.fillStyle = "#c8e8ff";
+      ctx.beginPath();
+      ctx.moveTo(-8, -4);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(-8, 4);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
   sx.drawCorpse = (ctx, e, t) => {
     if (e.drawDead) return e.drawDead(ctx, e, t);
     if (e.robot) return sx.drawWreck(ctx, e.x, e.y, 0.7);
@@ -729,12 +841,12 @@
     let drewPlayer = false;
     for (const e of list) {
       if (!drewPlayer && e.y > L.p.y && !o.noPlayer) {
-        sx.drawPlayer(ctx, L, t, o);
+        (L.drawPlayerFn || sx.drawPlayer)(ctx, L, t, o);
         drewPlayer = true;
       }
       sx.drawEnemy(ctx, e, t, L);
     }
-    if (!drewPlayer && !o.noPlayer) sx.drawPlayer(ctx, L, t, o);
+    if (!drewPlayer && !o.noPlayer) (L.drawPlayerFn || sx.drawPlayer)(ctx, L, t, o);
     for (const e of L.enemies) if (e.flyer) sx.drawEnemy(ctx, e, t, L);
     for (const e of L.enemies) {
       if (e.hp >= e.maxHp || e.ally) continue;
@@ -744,6 +856,10 @@
       ctx.fillRect(e.x - 14, e.y - (e.flyer ? 20 : 60), 28 * Math.max(0, e.hp / e.maxHp), 3);
     }
     for (const sh of L.shots) {
+      if (sh.kind) {
+        sx.drawProjectile(ctx, sh, L.clock || 0);
+        continue;
+      }
       if (sh.fireball) {
         ctx.fillStyle = `rgba(255,${130 + Math.random() * 80},30,0.95)`;
         ctx.beginPath();
@@ -776,6 +892,10 @@
       }
     }
     for (const b of L.blasts) {
+      if (b.kind) {
+        sx.drawProjectile(ctx, b, L.clock || 0);
+        continue;
+      }
       const col = b.fire ? "#ff7020" : sx.blastColor(L.p.side);
       ctx.fillStyle = col;
       ctx.globalAlpha = 0.35;

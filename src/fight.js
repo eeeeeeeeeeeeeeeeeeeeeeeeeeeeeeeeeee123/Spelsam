@@ -31,6 +31,9 @@
     recoverMs: RECOVER_MS,
     enemyDamage: ENEMY_DAMAGE,
     parryChance: PARRY_CHANCE,
+    comboChance: 0,
+    heavyChance: 0,
+    counter: false,
   };
 
   G.FIGHT_ANGLES = { idle: -0.9, raised: -1.8, struck: 0.6, guard: -1.35 };
@@ -44,9 +47,10 @@
     ctx.fillRect(alignRight ? bx + w - fill : bx, y, fill, h);
   }
 
-  function drawHpBar(ctx, label, hp, alignRight) {
-    const color = hp > 40 ? "#6ee07a" : hp > 20 ? "#ffd873" : "#ff6b6b";
-    drawBar(ctx, 16, 36, 190, 12, hp / 100, color, alignRight);
+  function drawHpBar(ctx, label, hp, alignRight, max = 100) {
+    const k = hp / max;
+    const color = k > 0.4 ? "#6ee07a" : k > 0.2 ? "#ffd873" : "#ff6b6b";
+    drawBar(ctx, 16, 36, 190, 12, k, color, alignRight);
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.font = "bold 13px Segoe UI, Roboto, sans-serif";
     ctx.textAlign = alignRight ? "right" : "left";
@@ -115,7 +119,7 @@
         this.api = api;
         const y = (bounds.minY + bounds.maxY) / 2;
         this.player = { x: 150, y, hp: 100, swing: 0, cooldown: 0, flash: 0, stamina: STAMINA_MAX, stun: 0 };
-        this.enemy = { x: W - 150, y, hp: 100, state: "approach", timer: 0, flash: 0 };
+        this.enemy = { x: W - 150, y, hp: cfg.enemyHp || 100, state: "approach", timer: 0, flash: 0, combo: 0 };
         this.popups = [];
         this.effects = [];
         this.finishing = 0;
@@ -180,6 +184,13 @@
         if (e.hp <= 0) {
           this.finishing = FINISH_MS;
           this.jolt(400, 12, 160);
+        } else if (stats.counter && !open) {
+          // a hit on a guarded opponent does not stagger him: he strikes back
+          if (e.state === "approach") {
+            e.state = "windup";
+            e.heavy = Math.random() < stats.heavyChance;
+            e.timer = stats.windupMs * (e.heavy ? 1.35 : 0.85);
+          }
         } else {
           e.state = "stagger";
           e.timer = STAGGER_MS;
@@ -191,7 +202,18 @@
         const e = this.enemy;
         if (dist >= RANGE) return;
         const mid = { x: (p.x + e.x) / 2, y: (p.y + e.y) / 2 - 50 };
-        if (this.blocking()) {
+        if (this.blocking() && e.heavy) {
+          // a heavy blow smashes through your guard
+          const dmg = Math.round(stats.enemyDamage * 0.7);
+          p.hp -= dmg;
+          p.stamina = 0;
+          p.stun = GUARD_BREAK_MS;
+          p.flash = 400;
+          this.popup(`Zware klap! -${dmg}`, p.x, p.y - 90, "#ff6b6b");
+          this.impact(mid.x, mid.y, true);
+          this.jolt(320, 11, HITSTOP_MS + 30);
+          push(p, e, KNOCKBACK);
+        } else if (this.blocking()) {
           p.stamina -= BLOCK_COST;
           p.hp -= CHIP_DAMAGE;
           this.impact(mid.x, mid.y, false);
@@ -270,7 +292,8 @@
           case "approach":
             if (dist < TRIGGER) {
               e.state = "windup";
-              e.timer = stats.windupMs;
+              e.heavy = Math.random() < stats.heavyChance;
+              e.timer = stats.windupMs * (e.heavy ? 1.35 : 1);
               break;
             }
             e.x += ((p.x - e.x) / dist) * cfg.enemySpeed * s;
@@ -286,8 +309,17 @@
             break;
           case "swing":
             if (e.timer <= 0) {
-              e.state = "recover";
-              e.timer = stats.recoverMs;
+              // sometimes a quick follow-up blow instead of recovering
+              if (e.combo < 2 && Math.random() < stats.comboChance && dist < RANGE + 20) {
+                e.combo++;
+                e.state = "windup";
+                e.heavy = false;
+                e.timer = stats.windupMs * 0.65;
+              } else {
+                e.combo = 0;
+                e.state = "recover";
+                e.timer = stats.recoverMs;
+              }
             }
             break;
           case "stagger":
@@ -333,7 +365,7 @@
         const beaten = this.finishing > 0;
         const lean = (pos, k) => ({ ...pos, x: pos.x + k });
         const eShift = e.state === "stagger" ? -pf * 6 : 0;
-        cfg.drawActor(ctx, "enemy", lean(e, eShift), -pf, { angle: ea, glow: e.state === "windup" && !beaten, flash: e.flash > 0, dizzy: beaten, angry: !beaten }, t);
+        cfg.drawActor(ctx, "enemy", lean(e, eShift), -pf, { angle: ea, glow: e.state === "windup" && !beaten, heavy: e.state === "windup" && e.heavy && !beaten, flash: e.flash > 0, dizzy: beaten, angry: !beaten }, t);
         cfg.drawActor(ctx, "player", p, pf, { angle: pa, glow: false, flash: p.flash > 0, dizzy: p.stun > HIT_STUN_MS }, t);
 
         for (const fx of this.effects) {
@@ -351,7 +383,7 @@
         }
 
         drawHpBar(ctx, cfg.labels.player, p.hp, false);
-        drawHpBar(ctx, cfg.labels.enemy, e.hp, true);
+        drawHpBar(ctx, cfg.labels.enemy, e.hp, true, cfg.enemyHp || 100);
         drawBar(ctx, 16, 52, 120, 5, p.stamina / STAMINA_MAX, blocking ? "#9fd3ff" : "#5a7ac0", false);
         ctx.fillStyle = "rgba(255,255,255,0.6)";
         ctx.font = "11px Segoe UI, Roboto, sans-serif";

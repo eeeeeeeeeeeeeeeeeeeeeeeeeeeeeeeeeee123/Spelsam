@@ -65,6 +65,23 @@
         },
       },
     },
+    {
+      name: "Hoofdstuk 6: Tijdreis-krijgers (41–50 jaar)",
+      short: "H6",
+      levels: [G.c6level1, ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G.warriorSlot(n))],
+      win: {
+        get title() {
+          return `${(G.WARRIORS[G.warrior] || G.WARRIORS.ridder).emoji} Een legende!`;
+        },
+        get emoji() {
+          return (G.WARRIORS[G.warrior] || G.WARRIORS.ridder).emoji;
+        },
+        get text() {
+          const w = G.WARRIORS[G.warrior] || G.WARRIORS.ridder;
+          return `Je bent 50 en als ${w.label.toLowerCase()} een levende legende. De tijdmachine haalt je terug naar huis... Speel opnieuw om een andere krijger te kiezen!`;
+        },
+      },
+    },
   ];
 
   const canvas = document.getElementById("gameCanvas");
@@ -414,6 +431,7 @@
   onButton("chapter3Btn", () => startChapter(2));
   onButton("chapter4Btn", () => startChapter(3));
   onButton("chapter5Btn", () => startChapter(4));
+  onButton("chapter6Btn", () => startChapter(5));
   onButton("appearanceBtn", showCreator);
   onButton("creatorDoneBtn", () => {
     G.setAppearance(draft);
