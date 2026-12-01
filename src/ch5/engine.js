@@ -582,6 +582,10 @@
         }
         e.swingAnim = Math.max(0, (e.swingAnim || 0) - dt);
       }
+      if (e.static) {
+        vx = vy = 0;
+        e.kx = e.ky = 0;
+      }
       if (vx || vy) {
         const ox = e.x, oy = e.y;
         e.x += vx * e.speed * s;

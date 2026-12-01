@@ -13,6 +13,7 @@
     bear: { hp: 18, speed: 72, melee: true, range: 14, reach: 52, windup: 650, dmg: 2, r: 18 },
     ninja: { hp: 4, speed: 135, human: true, melee: true, range: 110, reach: 40, windup: 300, dmg: 1, fire: 1700, shot: 340, shotKind: "shuriken" },
     rider: { hp: 7, speed: 120, human: true, charger: true, r: 16 },
+    ally: { hp: 7, speed: 88, human: true, ally: true, melee: true, range: 22, reach: 44, windup: 450, dmg: 1 },
   });
   const WEAPON_OF = { swordsman: null, spearman: "spear", archer: "bow", berserker: "axe", ninja: "katana" };
 
@@ -44,8 +45,9 @@
     e.weapon = weapon;
     e.shield = type === "swordsman" || type === "spearman" ? wx.GEAR[cult].shield : null;
     e.helmet = culture !== "bandit";
+    if (cult === "ridder" && !extra.tabard) e.tabard = "#2a4a2a";
     e.draw = (ctx, q, t, L2) => {
-      const lp = L2.p;
+      const lp = q.ally ? { x: q.x + q.facing * 40, y: q.y } : L2.p;
       const ang = Math.atan2(lp.y - q.y, lp.x - q.x);
       let arm = G.clamp(q.facing === 1 ? ang : Math.PI - ang, -1.3, 1);
       if (q.mw > 0 || q.state === "wind") arm = -1.8;
@@ -55,7 +57,7 @@
         wx.drawWarrior(ctx, q.x - q.facing * 2, q.y - 30, 0.46, cult, { look: q.look, facing: q.facing, pose: "sit", armAngle: arm, flash: q.flash > 0, glow: q.state === "wind", weapon: q.weapon, shield: null, noHelmet: !q.helmet, noShadow: true });
         return;
       }
-      wx.drawWarrior(ctx, q.x, q.y, 0.48, cult, { look: q.look, facing: q.facing, pose: "walk", t, armAngle: arm, flash: q.flash > 0, glow: q.mw > 0, angry: true, weapon: q.weapon, shield: q.shield, noHelmet: !q.helmet });
+      wx.drawWarrior(ctx, q.x, q.y, 0.48, cult, { look: q.look, facing: q.facing, pose: "walk", t, armAngle: arm, flash: q.flash > 0, glow: q.mw > 0, angry: true, weapon: q.weapon, shield: q.shield, noHelmet: !q.helmet, tabard: q.tabard });
     };
     e.drawDead = (ctx, q, t) => {
       if (type === "rider") wx.drawHorse(ctx, q.x + 20, q.y, 0.7, 0, { facing: q.facing, down: true });
@@ -369,14 +371,14 @@
       drawBackground: wx.BG[cfg.bg],
       drawIdle(ctx, t) {
         wx.drawWarrior(ctx, 150, 330, 1, me, { facing: 1, t, armAngle: -0.9 });
-        wx.drawWarrior(ctx, 390, 330, 1, foe, { look: cfg.foeLookFixed || wx.foeLook(foe, cfg.foeLookOpts || {}), facing: -1, t, armAngle: -0.9, weapon: cfg.foeWeapon, shield: cfg.foeShield });
+        wx.drawWarrior(ctx, 390, 330, 1, foe, { look: cfg.foeLookFixed || wx.foeLook(foe, cfg.foeLookOpts || {}), facing: -1, t, armAngle: -0.9, weapon: cfg.foeWeapon, shield: cfg.foeShield, tabard: cfg.foeTabard || "#1a3a8a" });
       },
       drawActor(ctx, who, pos, facing, stance, t) {
         if (who === "player") {
           wx.drawWarrior(ctx, pos.x, pos.y, 1, me, { facing, t, armAngle: stance.angle, flash: stance.flash, dizzy: stance.dizzy, block: !!G.held.block && stance.angle === G.FIGHT_ANGLES.guard, pose: "stand", weapon: cfg.myWeapon });
         } else {
           foeLook ||= cfg.foeLookFixed || wx.foeLook(foe, cfg.foeLookOpts || {});
-          wx.drawWarrior(ctx, pos.x, pos.y, 1, foe, { look: foeLook, facing, t, armAngle: stance.angle, glow: stance.glow, heavy: stance.heavy, flash: stance.flash, angry: stance.angry, pose: stance.dizzy ? "down" : "stand", weapon: cfg.foeWeapon, shield: cfg.foeShield, noHelmet: cfg.foeNoHelmet });
+          wx.drawWarrior(ctx, pos.x, pos.y, 1, foe, { look: foeLook, facing, t, armAngle: stance.angle, glow: stance.glow, heavy: stance.heavy, flash: stance.flash, angry: stance.angry, pose: stance.dizzy ? "down" : "stand", weapon: cfg.foeWeapon, shield: cfg.foeShield, noHelmet: cfg.foeNoHelmet, tabard: cfg.foeTabard || "#1a3a8a" });
         }
       },
     });
