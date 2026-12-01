@@ -504,7 +504,7 @@
       }
       const dx = tgt.x - e.x, dy = tgt.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
-      const see = e.flyer || sx.los(e, tgt, L.walls);
+      const see = e.flyer || e.static || sx.los(e, tgt, L.walls);
       e.facing = dx >= 0 ? 1 : -1;
       let vx = 0, vy = 0;
       if (T.charger) {
@@ -622,7 +622,7 @@
           for (let i = 0; i < n; i++) {
             const a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + (Math.random() - 0.5) * 0.12 + (i - (n - 1) / 2) * 0.08;
             const oy = e.flyer ? e.y : e.y - 26;
-            L.shots.push({ x: e.x + Math.cos(a) * 14, y: oy, vx: Math.cos(a) * T.shot, vy: Math.sin(a) * T.shot, ally: e.ally, fireball: T.fireball, laser: e.robot, kind: T.shotKind, life: 2000 });
+            L.shots.push({ x: e.x + Math.cos(a) * 14, y: oy, vx: Math.cos(a) * T.shot, vy: Math.sin(a) * T.shot, ally: e.ally, fireball: T.fireball, laser: e.robot, kind: T.shotKind, noWall: !!e.static, life: 2000 });
           }
         }
       }
@@ -637,7 +637,7 @@
       sh.x += sh.vx * s;
       sh.y += sh.vy * s;
       sh.life -= dt;
-      if (sh.life <= 0 || sx.inWall(sh.x, sh.y, L.walls) || sh.x < 0 || sh.x > W || sh.y < 30 || sh.y > H) {
+      if (sh.life <= 0 || (!sh.noWall && sx.inWall(sh.x, sh.y, L.walls)) || sh.x < 0 || sh.x > W || sh.y < 30 || sh.y > H) {
         sh.done = true;
         if (sh.fireball) L.booms.push({ x: sh.x, y: sh.y, r: 18, life: 300 });
         continue;
