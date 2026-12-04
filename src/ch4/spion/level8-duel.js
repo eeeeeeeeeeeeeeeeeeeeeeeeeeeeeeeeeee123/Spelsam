@@ -2,13 +2,16 @@
   const { W, H } = G;
   const R = 12;
   const SPEED = 150;
-  const HP = 5;
-  const INVULN_MS = 700;
-  const FIRE_MS = 300;
-  const BULLET_SPEED = 620;
-  const FOE_HP = 18;
-  const FOE_SPEED = 135;
-  const KNIFE_SPEED = 290;
+  const HP = 6;
+  const INVULN_MS = 800;
+  const FIRE_MS = 220;
+  const BULLET_SPEED = 650;
+  const FOE_HP = 14;
+  const FOE_SPEED = 125;
+  const KNIFE_SPEED = 245;
+  const WINDUP_MS = 750;
+  const CLOAK_MS = 3000;
+  const CLOAK_CD = 9000;
   const SMOKE_MS = 900;
   const INTRO_MS = 2800;
   const COUNTERS = [
@@ -71,7 +74,8 @@
     intro:
       "Na je ontsnapping ga je achter een <strong>geheim document</strong> aan in een hotel in Pyongyang. Maar je bent niet de enige...<br>" +
       "Een <strong>huurmoordenaar</strong> wil het ook. Hij gooit <strong>messen</strong> en verdwijnt in een <strong>rookbom</strong> (let op het rode <strong>!</strong> waar hij weer opduikt).<br>" +
-      "Lopen met <strong>pijltjes / WASD</strong>, mik met de <strong>muis</strong>, schiet met <strong>klik</strong> / <strong>SPATIE</strong>. De keukenbanken houden alles tegen.",
+      "Lopen met <strong>WASD / pijltjes</strong>, mik met de <strong>muis</strong>, schiet met <strong>klik</strong> (ingedrukt = doorvuren). De keukenbanken houden alles tegen.<br>" +
+      "<strong>G</strong> = gadget: <strong>3 seconden onzichtbaar</strong>. Hij ziet je dan niet en jouw schoten doen dubbele schade. Daarna moet het gadget even opladen.",
 
     drawBackground(ctx, t) {
       drawKitchen(ctx, t);
@@ -89,10 +93,26 @@
       this.flash = 0;
       this.over = false;
       this.won = 0;
+      this.cloak = 0;
+      this.cloakCd = 0;
+      this.lastSeen = { x: this.p.x, y: this.p.y };
     },
 
     popup(text, x, y, color) {
       this.popups.push({ text, x, y, color, life: 800 });
+    },
+
+    // G: invisibility gadget
+    onGadget() {
+      if (this.over || this.won || this.cloakCd > 0 || this.f.state === "talk") return;
+      this.cloak = CLOAK_MS;
+      this.cloakCd = CLOAK_CD;
+      this.lastSeen = { x: this.p.x, y: this.p.y };
+      this.popup("ONZICHTBAAR!", this.p.x, this.p.y - 44, "#9ad8ff");
+    },
+    // where the assassin thinks you are
+    target() {
+      return this.cloak > 0 ? this.lastSeen : this.p;
     },
 
     doFire() {
@@ -121,7 +141,7 @@
     },
 
     throwKnives() {
-      const f = this.f, p = this.p;
+      const f = this.f, p = this.target();
       const base = Math.atan2(p.y - f.y, p.x - f.x);
       for (const off of [-0.22, 0, 0.22]) this.knives.push({ x: f.x, y: f.y - 10, vx: Math.cos(base + off) * KNIFE_SPEED, vy: Math.sin(base + off) * KNIFE_SPEED, rot: 0 });
     },
@@ -135,6 +155,8 @@
       p.invuln = Math.max(0, p.invuln - dt);
       f.flash = Math.max(0, f.flash - dt);
       this.popups = G.updatePopups(this.popups, dt);
+      this.cloak = Math.max(0, this.cloak - dt);
+      this.cloakCd = Math.max(0, this.cloakCd - dt);
 
       if (this.won) {
         this.won -= dt;
@@ -156,7 +178,7 @@
         collide(p);
       }
       p.facing = this.aim.x >= p.x ? 1 : -1;
-      f.facing = p.x >= f.x ? 1 : -1;
+      f.facing = this.target().x >= f.x ? 1 : -1;
 
       // assassin: dash to a spot, throw knives, every third round vanish in smoke
       f.timer -= dt;
@@ -175,7 +197,7 @@
         }
         if (d < 6 || f.timer <= 0) {
           f.state = "windup";
-          f.timer = 550;
+          f.timer = WINDUP_MS;
         }
       } else if (f.state === "windup" && f.timer <= 0) {
         this.throwKnives();
@@ -184,10 +206,11 @@
           f.state = "smoke";
           f.timer = SMOKE_MS;
           f.smokeAt = { x: f.x, y: f.y };
-          // reappear behind you
-          const a = Math.atan2(p.y - f.y, p.x - f.x);
-          const spot = { x: G.clamp(p.x + Math.cos(a) * 90, 40, W - 40), y: G.clamp(p.y + Math.sin(a) * 90, 70, H - 30) };
-          f.reappear = inCounter(spot.x, spot.y) ? freeSpot() : spot;
+          // reappear behind you (if he can see you)
+          const tp = this.target();
+          const a = Math.atan2(tp.y - f.y, tp.x - f.x);
+          const spot = { x: G.clamp(tp.x + Math.cos(a) * 110, 40, W - 40), y: G.clamp(tp.y + Math.sin(a) * 110, 70, H - 30) };
+          f.reappear = inCounter(spot.x, spot.y) || this.cloak > 0 ? freeSpot() : spot;
         } else {
           f.state = "dash";
           f.goal = freeSpot();
@@ -200,7 +223,7 @@
           f.y = f.reappear.y;
           f.vis = 1;
           f.state = "windup";
-          f.timer = 650;
+          f.timer = WINDUP_MS + 200;
           f.cycle++;
         }
       }
@@ -210,7 +233,7 @@
         k.y += k.vy * s;
         k.rot += 18 * s;
         if (k.x < 0 || k.x > W || k.y < 40 || k.y > H || inCounter(k.x, k.y)) k.done = true;
-        else if (dist(k, { x: p.x, y: p.y - 10 }) < R + 3) {
+        else if (dist(k, { x: p.x, y: p.y - 10 }) < R + 1) {
           k.done = true;
           this.hurt();
         }
@@ -224,8 +247,9 @@
         if (b.x < 0 || b.x > W || b.y < 40 || b.y > H || inCounter(b.x, b.y)) b.done = true;
         else if (f.state !== "smoke" && dist(b, { x: f.x, y: f.y - 10 }) < R + 4) {
           b.done = true;
-          f.hp--;
+          f.hp -= this.cloak > 0 ? 2 : 1;
           f.flash = 90;
+          if (this.cloak > 0) this.popup("-2", f.x, f.y - 44, "#9ad8ff");
           if (f.hp <= 0) {
             this.won = 3000;
             this.knives = [];
@@ -268,9 +292,19 @@
       }
 
       const ang = Math.atan2(this.aim.y - p.y, this.aim.x - p.x);
+      if (this.cloak > 0) ctx.globalAlpha = 0.18 + 0.1 * Math.sin(t * 20);
       const hand = G.drawKid(ctx, p.x, p.y + 14, 0.5, G.spyLook(), { adult: true, t, facing: p.facing, pose: p.moving ? "walk" : "stand", flash: p.invuln > 0, armAngle: G.clamp(p.facing === 1 ? ang : Math.PI - ang, -1.4, 1) });
       G.drawShades(ctx, p.x, p.y + 14, 0.5, p.facing);
       G.drawPistol(ctx, hand.x, hand.y, ang, 0.7);
+      ctx.globalAlpha = 1;
+      if (this.cloak > 0) {
+        ctx.strokeStyle = `rgba(150,215,255,${0.4 + 0.3 * Math.sin(t * 14)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y - 6, 12, 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (f.state !== "smoke" && !this.won) G.drawBubble(ctx, f.x, f.y - 46, "Waar is hij?!");
+      }
 
       ctx.fillStyle = "#333";
       for (const b of this.bullets) ctx.fillRect(b.x - 2, b.y - 1, 4, 2);
@@ -308,6 +342,10 @@
       ctx.font = "18px Segoe UI, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText("❤".repeat(Math.max(0, p.hp)), 12, 64);
+      // gadget status
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.fillStyle = this.cloak > 0 ? "#9ad8ff" : this.cloakCd > 0 ? "rgba(255,255,255,0.5)" : "#9ad8ff";
+      ctx.fillText(this.cloak > 0 ? `ONZICHTBAAR ${Math.ceil(this.cloak / 1000)}s` : this.cloakCd > 0 ? `G: opladen... ${Math.ceil(this.cloakCd / 1000)}s` : "G = onzichtbaar (klaar)", 12, 84);
       G.drawPopups(ctx, this.popups);
     },
 

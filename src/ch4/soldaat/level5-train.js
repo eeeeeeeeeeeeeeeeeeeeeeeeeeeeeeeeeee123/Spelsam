@@ -258,7 +258,7 @@
       const maxX = this.leader && this.leader.hp > 0 ? this.leader.x - 40 : WORLD_W - 20;
       p.x = G.clamp(p.x, 20, maxX);
       this.jumpBuf = Math.max(0, this.jumpBuf - dt);
-      if ((this.jumpBuf > 0 || G.held.up) && grounded && !p.duck) {
+      if (this.jumpBuf > 0 && grounded && !p.duck) {
         p.vy = -JUMP_V;
         this.jumpBuf = 0;
       }

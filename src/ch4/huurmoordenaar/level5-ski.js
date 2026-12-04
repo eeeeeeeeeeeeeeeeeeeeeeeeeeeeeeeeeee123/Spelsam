@@ -19,7 +19,7 @@
     title: "Level 5 — Skiachtervolging in de Alpen (25 jaar)",
     intro:
       "Je doelwit, een wapenhandelaar, ziet je aankomen en vlucht op <strong>ski's</strong> de berg af!<br>" +
-      "Stuur met <strong>← →</strong> tussen de bomen door. <strong>Schansen</strong> laten je springen (over alles heen). Mik met de <strong>muis</strong> en schiet met <strong>klik</strong> / <strong>SPATIE</strong>.<br>" +
+      "Hij skiet <strong>vóór je uit</strong> (boven in beeld). Stuur met <strong>← →</strong> tussen de bomen door. <strong>Schansen</strong> laten je springen (over alles heen). Mik met de <strong>muis</strong> en schiet met <strong>klik</strong> (ingedrukt = doorvuren).<br>" +
       "Hij gooit <strong>dynamiet</strong> achter zich (rode cirkel = wegwezen). Pak hem voor hij beneden in de <strong>gondel</strong> stapt (60 seconden)!",
 
     drawBackground(ctx, t) {
@@ -33,7 +33,7 @@
       ctx.strokeStyle = "rgba(160,190,220,0.35)";
       ctx.lineWidth = 2;
       for (let i = 0; i < 10; i++) {
-        const y = ((i * 70 - scroll) % (H + 70) + H + 70) % (H + 70) - 35;
+        const y = ((i * 70 + scroll) % (H + 70) + H + 70) % (H + 70) - 35;
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.quadraticCurveTo(W / 2, y + 30, W, y);
@@ -123,6 +123,8 @@
 
       const speed = p.crash > 0 ? SCROLL * 0.35 : SCROLL;
       this.scroll += speed * s;
+      // the snow moves down past you: blood and tracks move with it
+      G.fx.setCamera(0, -this.scroll);
       const mx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
       if (p.crash <= 0) p.x = G.clamp(p.x + mx * STEER * s, 40, W - 40);
 
@@ -131,10 +133,10 @@
       if (this.objTimer <= 0) {
         this.objTimer = 55 + Math.random() * 45;
         const r = Math.random();
-        this.objects.push({ kind: r < 0.12 ? "ramp" : r < 0.3 ? "rock" : "tree", x: 45 + Math.random() * (W - 90), y: H + 30 });
+        this.objects.push({ kind: r < 0.12 ? "ramp" : r < 0.3 ? "rock" : "tree", x: 45 + Math.random() * (W - 90), y: -40 });
       }
       for (const o of this.objects) {
-        o.y -= speed * s;
+        o.y += speed * s;
         if (o.hit || p.jump > 0) continue;
         if (Math.abs(o.x - p.x) < (o.kind === "ramp" ? 22 : 16) && Math.abs(o.y - PY) < 14) {
           o.hit = true;
@@ -145,7 +147,7 @@
           if (this.over) return;
         }
       }
-      this.objects = this.objects.filter((o) => o.y > -40);
+      this.objects = this.objects.filter((o) => o.y < H + 50);
 
       // the target weaves down ahead of you and throws dynamite back
       tg.t += s;
@@ -153,9 +155,12 @@
       tg.dyn -= dt;
       if (tg.dyn <= 0) {
         tg.dyn = 2600 + Math.random() * 1400;
-        this.dynamite.push({ x: G.clamp(p.x + (Math.random() - 0.5) * 80, 50, W - 50), y: PY - 30 + Math.random() * 40, warn: DYNAMITE_WARN, boom: 0 });
+        // thrown back from the target: it lands in the snow and slides toward you as you ski on
+        this.dynamite.push({ x: G.clamp(p.x + (Math.random() - 0.5) * 80, 50, W - 50), y: PY - (SCROLL * DYNAMITE_WARN) / 1000 + (Math.random() - 0.5) * 30, warn: DYNAMITE_WARN, boom: 0, fly: 300, fx: tg.x, fy: tg.y });
       }
       for (const dn of this.dynamite) {
+        dn.y += speed * s;
+        dn.fly = Math.max(0, dn.fly - dt);
         if (dn.warn > 0) {
           dn.warn -= dt;
           if (dn.warn <= 0) {
@@ -189,6 +194,8 @@
 
     render(ctx, t) {
       this.drawSlope(ctx, this.scroll);
+      G.fx.setCamera(0, -this.scroll);
+      G.fx.drawDecals(ctx);
       const p = this.p, tg = this.target;
       for (const o of this.objects) {
         if (o.kind === "tree") {
@@ -230,8 +237,15 @@
           ctx.beginPath();
           ctx.arc(dn.x, dn.y, DYNAMITE_R, 0, Math.PI * 2);
           ctx.stroke();
+          // in flight from the target's hand, then lying in the snow with a sparking fuse
+          const k = 1 - dn.fly / 300;
+          const sx = dn.fx + (dn.x - dn.fx) * k, sy = dn.fy + (dn.y - dn.fy) * k - Math.sin(k * Math.PI) * 30;
           ctx.fillStyle = "#c02020";
-          ctx.fillRect(dn.x - 2, dn.y - 6, 4, 12);
+          ctx.fillRect(sx - 2, sy - 6, 4, 12);
+          if (Math.floor(t * 20) % 2) {
+            ctx.fillStyle = "#ffd24a";
+            ctx.fillRect(sx - 1, sy - 9, 2, 3);
+          }
         } else {
           const k = dn.boom / 450;
           ctx.fillStyle = `rgba(255,${130 + k * 100},40,${k})`;
@@ -243,7 +257,7 @@
 
       // target skier
       if (tg.hp > 0 || Math.floor(t * 8) % 2) {
-        G.drawKid(ctx, tg.x, tg.y, 0.6, TARGET_LOOK, { adult: true, t, facing: Math.cos(tg.t * 0.9) >= 0 ? 1 : -1, flash: tg.flash > 0, pose: tg.hp > 0 ? "stand" : "down", dizzy: tg.hp <= 0 });
+        G.drawKid(ctx, tg.x, tg.y, 0.6, TARGET_LOOK, { adult: true, t, facing: Math.cos(tg.t * 0.9) >= 0 ? 1 : -1, flash: tg.flash > 0, pose: tg.hp > 0 ? "stand" : "down" });
         ctx.strokeStyle = "#333";
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -266,7 +280,7 @@
       }
       ctx.globalAlpha = p.invuln > 0 && Math.floor(t * 12) % 2 ? 0.5 : 1;
       const skiLook = { ...G.hitLook(), shirt: "#2a2a2a" };
-      G.drawKid(ctx, p.x, PY - lift, 0.62, skiLook, { adult: true, t, pose: p.crash > 0 ? "down" : "stand", dizzy: p.crash > 0, armAngle: -1 });
+      G.drawKid(ctx, p.x, PY - lift, 0.62, skiLook, { adult: true, t, pose: p.crash > 0 ? "down" : "stand", dizzy: p.crash > 0, armAngle: -1, noBlood: true });
       ctx.strokeStyle = "#c02020";
       ctx.lineWidth = 3;
       ctx.beginPath();

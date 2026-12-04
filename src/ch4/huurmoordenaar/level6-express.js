@@ -26,6 +26,9 @@
   const TUNNEL_WARN = 1300;
   const TUNNEL_LEN = 300;
   const TRAIN_SPEED = 420;
+  const ROOF_RUN = 140;
+  const JUMP_V = 470;
+  const GRAV = 1400;
 
   function drawTraits(ctx, x, y, s, facing, traits) {
     const hx = x + facing * 2 * s, hy = y + (-22 - 52) * s;
@@ -98,7 +101,8 @@
     intro:
       "Je doelwit reist vermomd mee in de <strong>Oriënt-Express</strong>. Je dossier geeft <strong>3 kenmerken</strong>, maar je kent er pas één.<br>" +
       "Loop met <strong>← →</strong> door de wagons. Praat met de <strong>conducteur</strong> en zoek het <strong>briefje</strong> voor de andere kenmerken. Bij een passagier zie je zijn kenmerken. <strong>SPATIE</strong> = beschuldigen (2× fout = hij ontsnapt). Na <strong>100 seconden</strong> stopt de trein op het station.<br>" +
-      "Daarna volgt een gevecht op het <strong>treindak</strong>: schiet met de <strong>muis</strong>, <strong>↓</strong> = bukken voor kogels en tunnels.",
+      "Daarna volgt een gevecht op het <strong>treindak</strong>: <strong>← →</strong> lopen, <strong>SPATIE</strong> = springen, <strong>↓</strong> = bukken voor kogels, <strong>tunnels</strong> en <strong>lage bruggen</strong>, schieten met de <strong>muis</strong>.<br>" +
+      "Bukt het doelwit niet op tijd voor een tunnel, dan wordt hij van de trein geslagen!",
 
     drawBackground(ctx, t) {
       drawWagon(ctx, 0, t);
@@ -164,7 +168,11 @@
         }
         return;
       }
-      if (this.phase === "duel") this.shoot();
+      // on the roof SPACE jumps
+      if (this.phase === "duel") this.jumpBuf = 150;
+    },
+    onDirection(dx, dy, repeat) {
+      if (this.phase === "duel" && dy < 0 && !repeat) this.jumpBuf = 150;
     },
 
     onPointer(x, y) {
@@ -179,15 +187,18 @@
       if (this.fire > 0 || this.duck || this.won) return;
       this.fire = 260;
       const f = this.foe;
-      if (f.hp > 0 && f.peek > 0.6 && Math.abs(this.aim.x - f.x) < 16 && this.aim.y > ROOF - 75 && this.aim.y < ROOF) {
+      if (f.hp > 0 && !f.swept && f.peek > 0.6 && Math.abs(this.aim.x - f.x) < 16 && this.aim.y > ROOF - 75 && this.aim.y < ROOF) {
         f.hp--;
         f.flash = 120;
-        f.state = "hide";
-        f.timer = 700;
-        this.popup("RAAK", f.x, ROOF - 90, "#6ee07a");
+        G.fx.bleed(f.x, ROOF, 44, { n: 12, dir: 0 });
         if (f.hp <= 0) {
-          this.won = 2600;
+          f.peek = 1;
+          this.won = 3000;
           this.popup("Contract voltooid op de Oriënt-Express!", W / 2, 100, "#6ee07a");
+        } else {
+          f.state = "hide";
+          f.timer = 700;
+          this.popup("RAAK", f.x, ROOF - 90, "#6ee07a");
         }
       }
     },
@@ -197,7 +208,7 @@
       this.hp--;
       this.invuln = 900;
       this.flash = 300;
-      this.popup(text, 110, ROOF - 100, "#ff6b6b");
+      this.popup(text, this.rx, ROOF - 100, "#ff6b6b");
       if (this.hp <= 0) {
         this.over = true;
         this.api.fail("Het doelwit won het gevecht op het treindak.");
@@ -211,6 +222,14 @@
       this.flash = Math.max(0, this.flash - dt);
       if (this.won) {
         this.won -= dt;
+        const f = this.foe;
+        if (f && f.swept) {
+          f.swept.vy += 900 * s;
+          f.swept.y += f.swept.vy * s;
+          f.x -= TRAIN_SPEED * 0.7 * s;
+          f.swept.rot -= 6 * s;
+        }
+        if (this.phase === "duel") this.scroll += TRAIN_SPEED * s;
         if (this.won <= 0) {
           this.over = true;
           this.api.complete();
@@ -257,6 +276,11 @@
           this.tunnel = null;
           this.tunnelTimer = 4000;
           this.scroll = 0;
+          this.rx = 110;
+          this.ry = 0;
+          this.vy = 0;
+          this.jumpBuf = 0;
+          G.fx.flat = true;
         }
         return;
       }
@@ -265,8 +289,28 @@
       this.scroll += TRAIN_SPEED * s;
       this.fire = Math.max(0, this.fire - dt);
       this.invuln = Math.max(0, this.invuln - dt);
-      this.duck = !!G.held.down;
+      // run, jump and duck on the roof
+      const grounded = this.ry >= 0;
+      this.duck = grounded && !!G.held.down;
+      const mx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
+      if (!this.duck) this.rx = G.clamp(this.rx + mx * ROOF_RUN * s, 40, 250);
+      this.jumpBuf = Math.max(0, this.jumpBuf - dt);
+      if (this.jumpBuf > 0 && grounded && !this.duck) {
+        this.vy = -JUMP_V;
+        this.jumpBuf = 0;
+      }
+      this.vy += GRAV * s;
+      this.ry = Math.min(0, this.ry + this.vy * s);
+      if (this.ry >= 0) this.vy = 0;
       const f = this.foe;
+      if (f.swept) {
+        // the target got hit by the tunnel and flies off the train
+        f.swept.vy += 900 * s;
+        f.swept.y += f.swept.vy * s;
+        f.x -= TRAIN_SPEED * 0.7 * s;
+        f.swept.rot -= 6 * s;
+        return;
+      }
       f.flash = Math.max(0, f.flash - dt);
       f.timer -= dt;
       if (f.state === "hide") {
@@ -277,9 +321,9 @@
           f.x = 300 + Math.random() * 180;
         }
       } else {
-        f.peek = Math.min(1, f.peek + dt / 200);
-        if (f.timer <= 0) {
-          if (!this.duck) this.hurt("-1 ❤");
+        f.peek = G.clamp(f.peek + (f.ducking ? -dt : dt) / 200, 0, 1);
+        if (f.timer <= 0 && !f.ducking) {
+          if (!this.duck && this.ry > -34) this.hurt("-1 ❤");
           else this.popup("Gedoken!", 110, ROOF - 100, "#9fd3ff");
           f.state = "hide";
           f.timer = 700 + Math.random() * 700;
@@ -289,14 +333,29 @@
         this.tunnelTimer -= dt;
         if (this.tunnelTimer <= 0) {
           this.tunnelTimer = TUNNEL_EVERY[0] + Math.random() * (TUNNEL_EVERY[1] - TUNNEL_EVERY[0]);
-          this.tunnel = { sx: W + TRAIN_SPEED * (TUNNEL_WARN / 1000), warn: TUNNEL_WARN };
+          const bridge = Math.random() < 0.45;
+          this.tunnel = { sx: W + TRAIN_SPEED * (TUNNEL_WARN / 1000), warn: TUNNEL_WARN, bridge, len: bridge ? 90 : TUNNEL_LEN };
+          // does the target duck in time this time?
+          f.willDuck = Math.random() < 0.6;
         }
       } else {
         const tn = this.tunnel;
         tn.sx -= TRAIN_SPEED * s;
         tn.warn -= dt;
-        if (tn.sx < 110 && tn.sx + TUNNEL_LEN > 110 && !this.duck) this.hurt("TUNNEL!");
-        if (tn.sx + TUNNEL_LEN < -20) this.tunnel = null;
+        if (tn.sx < this.rx && tn.sx + tn.len > this.rx && !this.duck) this.hurt(tn.bridge ? "BRUG!" : "TUNNEL!");
+        f.ducking = f.willDuck && f.x > tn.sx - 150 && f.x < tn.sx + tn.len + 20;
+        if (f.x > tn.sx && f.x < tn.sx + tn.len && !f.ducking && f.peek > 0.5 && f.hp > 0) {
+          f.swept = { y: 0, vy: -150, rot: 0 };
+          f.hp = 0;
+          G.fx.bleed(f.x, ROOF, 50, { n: 26, scale: 1.2, dir: Math.PI });
+          G.fx.shake(4, 200);
+          this.won = 3000;
+          this.popup(tn.bridge ? "Hij bukte niet voor de brug! Van de trein geslagen!" : "Hij bukte niet voor de tunnel! Van de trein geslagen!", W / 2, 100, "#6ee07a");
+        }
+        if (tn.sx + tn.len < -20) {
+          this.tunnel = null;
+          f.ducking = false;
+        }
       }
     },
 
@@ -369,10 +428,24 @@
         ctx.fillStyle = "#5a4a3a";
         ctx.fillRect(0, ROOF, W, 6);
         const f = this.foe;
-        if (f.peek > 0) {
+        G.fx.drawDecals(ctx);
+        if (f.swept) {
+          ctx.save();
+          ctx.translate(f.x, ROOF - 30 + f.swept.y);
+          ctx.rotate(f.swept.rot);
+          G.drawKid(ctx, 0, 30, 0.8, f.look, { adult: true, t: 0, armAngle: -2.6, noBlood: true, noShadow: true });
+          ctx.restore();
+        } else if (f.hp <= 0) {
+          G.drawKid(ctx, f.x, ROOF, 0.8, f.look, { adult: true, t: 0, facing: -1, pose: "down" });
+        } else if (f.peek > 0) {
           const y = ROOF + (1 - f.peek) * 60;
-          G.drawKid(ctx, f.x, y, 0.8, f.look, { adult: true, t, facing: -1, flash: f.flash > 0, angry: f.hp > 0, pose: f.hp > 0 ? "stand" : "down", dizzy: f.hp <= 0 });
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(f.x - 40, 0, 80, ROOF);
+          ctx.clip();
+          G.drawKid(ctx, f.x, y, 0.8, f.look, { adult: true, t, facing: -1, flash: f.flash > 0, angry: true, noBlood: true });
           drawTraits(ctx, f.x, y, 0.8, -1, f.traits.filter((tr) => tr !== "koffer"));
+          ctx.restore();
           if (f.state === "aim" && f.hp > 0) {
             const k = 1 - f.timer / PEEK_AIM;
             ctx.fillStyle = "rgba(0,0,0,0.5)";
@@ -383,20 +456,32 @@
         }
         // you
         ctx.globalAlpha = this.invuln > 0 && Math.floor(t * 12) % 2 ? 0.5 : 1;
-        if (this.duck) G.drawKid(ctx, 110, ROOF, 0.8, G.hitLook(), { adult: true, t: 0, pose: "crawl" });
+        const rx = this.rx, ry = ROOF + this.ry;
+        if (this.duck) G.drawKid(ctx, rx, ROOF, 0.8, G.hitLook(), { adult: true, t: 0, pose: "crawl" });
         else {
-          const hand = G.drawKid(ctx, 110, ROOF, 0.8, G.hitLook(), { adult: true, t, armAngle: -0.1 });
-          G.drawTie(ctx, 110, ROOF, 0.8);
+          const hand = G.drawKid(ctx, rx, ry, 0.8, G.hitLook(), { adult: true, t, armAngle: -0.1, pose: G.held.left || G.held.right ? "walk" : "stand" });
+          G.drawTie(ctx, rx, ry, 0.8);
           G.drawPistol(ctx, hand.x, hand.y, Math.atan2(this.aim.y - hand.y, this.aim.x - hand.x), 0.7);
         }
         ctx.globalAlpha = 1;
         const tn = this.tunnel;
         if (tn) {
-          if (tn.warn > 0) G.drawBanner(ctx, "TUNNEL! ↓ bukken", "#ffd24a", 90);
-          ctx.fillStyle = "#3a2a1a";
-          ctx.fillRect(tn.sx, 0, TUNNEL_LEN, ROOF - 60);
-          ctx.fillStyle = "rgba(0,0,0,0.45)";
-          ctx.fillRect(tn.sx, ROOF - 60, TUNNEL_LEN, H);
+          if (tn.warn > 0) G.drawBanner(ctx, tn.bridge ? "LAGE BRUG! ↓ bukken" : "TUNNEL! ↓ bukken", "#ffd24a", 90);
+          if (tn.bridge) {
+            ctx.fillStyle = "#6a6258";
+            ctx.fillRect(tn.sx, ROOF - 115, tn.len, 55);
+            ctx.fillStyle = "#4a443c";
+            ctx.fillRect(tn.sx, ROOF - 64, tn.len, 5);
+            ctx.fillStyle = "#5a4a3a";
+            ctx.fillRect(tn.sx - 6, 0, tn.len + 12, ROOF - 115);
+            ctx.fillStyle = "rgba(0,0,0,0.3)";
+            ctx.fillRect(tn.sx, ROOF - 59, tn.len, H);
+          } else {
+            ctx.fillStyle = "#3a2a1a";
+            ctx.fillRect(tn.sx, 0, tn.len, ROOF - 60);
+            ctx.fillStyle = "rgba(0,0,0,0.45)";
+            ctx.fillRect(tn.sx, ROOF - 60, tn.len, H);
+          }
         }
         if (!this.duck) {
           ctx.strokeStyle = "rgba(255,255,255,0.85)";

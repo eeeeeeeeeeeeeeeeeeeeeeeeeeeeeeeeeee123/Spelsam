@@ -2,19 +2,21 @@
   const { W, H } = G;
   const R = 12;
   const SPEED = 155;
-  const HP = 7;
+  const HP = 9;
   const INVULN_MS = 800;
   const FIRE_MS = 200;
   const BULLET_SPEED = 640;
-  const BOSS_HP = 40;
+  const BOSS_HP = 30;
   const BOSS_R = 22;
-  const SHIELD_ON = 2800;
-  const SHIELD_OFF = 2000;
-  const BURST_MS = 1900;
-  const SHOT_SPEED = 300;
-  const LASER_WARN = 1000;
-  const LASER_SPEED = 150;
-  const LASER_GAP = 70;
+  const SHIELD_ON = 2200;
+  const SHIELD_OFF = 2800;
+  const BURST_MS = 2500;
+  const SHOT_SPEED = 245;
+  const LASER_WARN = 1300;
+  const LASER_SPEED = 115;
+  const LASER_GAP = 100;
+  const DRONE_SPIN = 0.55; // how fast drones circle around you
+  const DRONE_FOLLOW = 0.6;
   const DRONE_HP = 2;
   const PILLARS = [{ x: 110, y: 120, w: 30, h: 30 }, { x: 400, y: 120, w: 30, h: 30 }, { x: 110, y: 320, w: 30, h: 30 }, { x: 400, y: 320, w: 30, h: 30 }];
   const ROOM = { x: 16, y: 40, w: W - 32, h: H - 50 };
@@ -158,7 +160,7 @@
       b.shieldT -= dt;
       if (b.shieldT <= 0) {
         b.shield = !b.shield;
-        b.shieldT = b.shield ? SHIELD_ON - b.phase * 400 : SHIELD_OFF;
+        b.shieldT = b.shield ? SHIELD_ON - b.phase * 200 : SHIELD_OFF;
       }
       b.goalT -= dt;
       if (!b.goal || b.goalT <= 0 || dist(b, b.goal) < 6) {
@@ -171,7 +173,7 @@
       collide(b, BOSS_R);
       b.burst -= dt;
       if (b.burst <= 0) {
-        b.burst = BURST_MS - b.phase * 300;
+        b.burst = BURST_MS - b.phase * 200;
         const a = Math.atan2(p.y - b.y, p.x - b.x);
         for (const off of [-0.12, 0, 0.12]) this.shots.push({ x: b.x, y: b.y - 8, vx: Math.cos(a + off) * SHOT_SPEED, vy: Math.sin(a + off) * SHOT_SPEED });
       }
@@ -179,7 +181,7 @@
       // sweeping laser grids
       this.laserTimer -= dt;
       if (this.laserTimer <= 0) {
-        this.laserTimer = 4200 - b.phase * 1300 + Math.random() * 1000;
+        this.laserTimer = 5600 - b.phase * 700 + Math.random() * 1200;
         this.spawnLaser();
       }
       for (const l of this.lasers) {
@@ -187,7 +189,7 @@
           l.warn -= dt;
           continue;
         }
-        l.pos += l.dir * LASER_SPEED * (1 + b.phase * 0.3) * s;
+        l.pos += l.dir * LASER_SPEED * (1 + b.phase * 0.15) * s;
         const along = l.horizontal ? p.x : p.y;
         const across = l.horizontal ? p.y : p.x;
         if (Math.abs(across - l.pos) < 8 && !(along > l.gap && along < l.gap + LASER_GAP)) this.hurt("LASER!");
@@ -198,22 +200,22 @@
 
       // drones
       this.droneTimer -= dt;
-      if (this.droneTimer <= 0 && this.drones.length < 2 + b.phase) {
-        this.droneTimer = 7000;
+      if (this.droneTimer <= 0 && this.drones.length < 1 + b.phase) {
+        this.droneTimer = 10000;
         this.drones.push({ x: b.x, y: b.y, a: Math.random() * 6, hp: DRONE_HP, shoot: 1500, flash: 0 });
         this.popup("Drone!", b.x, b.y - 40, "#ffd24a");
       }
       for (const d of this.drones) {
         d.flash = Math.max(0, d.flash - dt);
-        d.a += s * 1.4;
-        const tx = p.x + Math.cos(d.a) * 110, ty = p.y + Math.sin(d.a) * 90;
-        d.x += (tx - d.x) * Math.min(1, s * 1.5);
-        d.y += (ty - d.y) * Math.min(1, s * 1.5);
+        d.a += s * DRONE_SPIN;
+        const tx = p.x + Math.cos(d.a) * 130, ty = p.y + Math.sin(d.a) * 100;
+        d.x += (tx - d.x) * Math.min(1, s * DRONE_FOLLOW);
+        d.y += (ty - d.y) * Math.min(1, s * DRONE_FOLLOW);
         d.shoot -= dt;
         if (d.shoot <= 0) {
-          d.shoot = 1800 + Math.random() * 800;
+          d.shoot = 2700 + Math.random() * 1000;
           const a = Math.atan2(p.y - d.y, p.x - d.x);
-          this.shots.push({ x: d.x, y: d.y, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, drone: true });
+          this.shots.push({ x: d.x, y: d.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, drone: true });
         }
       }
 

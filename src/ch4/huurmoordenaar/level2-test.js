@@ -11,11 +11,15 @@
   const R = 10;
   const SPEED = 110;
   const ROOM_MS = 30000;
-  const VIEW_LEN = 120;
-  const VIEW_ARC = 0.5;
-  const ALERT_UP = 70;
-  const ALERT_DOWN = 25;
-  const WALLS = [{ x: 150, y: 90, w: 20, h: 200 }, { x: 290, y: 180, w: 20, h: 230 }, { x: 410, y: 60, w: 20, h: 200 }];
+  const VIEW_LEN = 140;
+  const VIEW_ARC = 0.55;
+  const ALERT_UP = 115;
+  const ALERT_DOWN = 20;
+  const GUARD_SPEED = 58;
+  const HEAR_R = 55;
+  // security camera in the top right corner, sweeping to and fro
+  const CAM = { x: W - 22, y: 44, len: 190, arc: 0.3, from: 1.75, to: 2.95, period: 5200 };
+  const WALLS = [{ x: 150, y: 90, w: 20, h: 200 }, { x: 290, y: 180, w: 20, h: 270 }, { x: 410, y: 60, w: 20, h: 200 }];
   const EXIT = { x: W - 40, y: 360, w: 26, h: 60 };
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -26,7 +30,7 @@
     intro:
       "Een geheim <strong>Bureau</strong> wil je inhuren. Eerst twee tests.<br>" +
       "<strong>1. Schietbaan:</strong> schiet de <strong>rode</strong> doelwitten (klik), niet de <strong>blauwe gijzelaars</strong>. Raak er minstens 10 van de 13, en maximaal 2 gijzelaars.<br>" +
-      "<strong>2. Sluiptest:</strong> kom binnen <strong>30 seconden</strong> bij de groene uitgang zonder door de bewakers gezien te worden (<strong>pijltjes</strong>, <strong>SPATIE</strong> ingedrukt = sluipen).",
+      "<strong>2. Sluiptest:</strong> kom binnen <strong>30 seconden</strong> bij de groene uitgang zonder door de <strong>4 bewakers</strong> of de <strong>beveiligingscamera</strong> gezien te worden (<strong>pijltjes</strong>, <strong>SPATIE</strong> ingedrukt = sluipen; lopen zonder sluipen hoort een bewaker van dichtbij).",
 
     drawBackground(ctx, t) {
       this.drawRange(ctx);
@@ -64,7 +68,9 @@
         { x: 220, y: 120, route: [{ x: 220, y: 120 }, { x: 220, y: 380 }], wp: 1, angle: Math.PI / 2, wait: 0, look: G.ENEMY_LOOK() },
         { x: 360, y: 400, route: [{ x: 360, y: 400 }, { x: 360, y: 90 }], wp: 1, angle: -Math.PI / 2, wait: 0, look: G.ENEMY_LOOK() },
         { x: 480, y: 120, route: [{ x: 480, y: 120 }, { x: 480, y: 300 }], wp: 1, angle: Math.PI / 2, wait: 0, look: G.ENEMY_LOOK() },
+        { x: 190, y: 105, route: [{ x: 190, y: 105 }, { x: 275, y: 105 }], wp: 1, angle: 0, wait: 0, look: G.ENEMY_LOOK() },
       ];
+      this.camT = 0;
       this.alert = 0;
       this.time = ROOM_MS;
       this.transition = 0;
@@ -204,15 +210,18 @@
           g.wait = 800;
         } else {
           g.angle = Math.atan2(wp.y - g.y, wp.x - g.x);
-          g.x += ((wp.x - g.x) / d) * 45 * s;
-          g.y += ((wp.y - g.y) / d) * 45 * s;
+          g.x += ((wp.x - g.x) / d) * Math.min(d / s, GUARD_SPEED) * s;
+          g.y += ((wp.y - g.y) / d) * Math.min(d / s, GUARD_SPEED) * s;
         }
       }
+      this.camT += dt;
       let seen = false;
       for (const g of this.guards) {
         if (dist(g, p) < VIEW_LEN && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.angle)) < VIEW_ARC && this.sight(g, p)) seen = true;
-        if (!sneak && p.moving && dist(g, p) < 40) seen = true;
+        if (!sneak && p.moving && dist(g, p) < HEAR_R) seen = true;
       }
+      const ca = this.camAngle();
+      if (dist(CAM, p) < CAM.len && Math.abs(angDiff(Math.atan2(p.y - CAM.y, p.x - CAM.x), ca)) < CAM.arc && this.sight(CAM, p)) seen = true;
       this.seen = seen;
       this.alert = G.clamp(this.alert + (seen ? ALERT_UP : -ALERT_DOWN) * s, 0, 100);
       if (this.alert >= 100) {
@@ -221,6 +230,11 @@
         return;
       }
       if (p.x > EXIT.x - 6 && p.y > EXIT.y && p.y < EXIT.y + EXIT.h) this.won = 1600;
+    },
+
+    camAngle() {
+      const k = (Math.sin((this.camT / CAM.period) * Math.PI * 2) + 1) / 2;
+      return CAM.from + (CAM.to - CAM.from) * k;
     },
 
     render(ctx, t) {
@@ -290,6 +304,26 @@
           ctx.fill();
           G.drawKid(ctx, g.x, g.y + 12, 0.42, g.look, { adult: true, t, facing: Math.cos(g.angle) >= 0 ? 1 : -1, pose: g.wait > 0 ? "stand" : "walk" });
         }
+        // security camera
+        const ca = this.camAngle();
+        ctx.fillStyle = "rgba(255,60,60,0.13)";
+        ctx.beginPath();
+        ctx.moveTo(CAM.x, CAM.y);
+        ctx.arc(CAM.x, CAM.y, CAM.len, ca - CAM.arc, ca + CAM.arc);
+        ctx.closePath();
+        ctx.fill();
+        ctx.save();
+        ctx.translate(CAM.x, CAM.y);
+        ctx.rotate(ca);
+        ctx.fillStyle = "#c8ccd4";
+        ctx.fillRect(-6, -5, 16, 10);
+        ctx.fillStyle = "#222";
+        ctx.fillRect(10, -3, 4, 6);
+        ctx.restore();
+        ctx.fillStyle = Math.floor(t * 2) % 2 ? "#ff3030" : "#601010";
+        ctx.beginPath();
+        ctx.arc(CAM.x - 4, CAM.y - 8, 2, 0, Math.PI * 2);
+        ctx.fill();
         if (G.held.action) G.drawKid(ctx, p.x, p.y + 6, 0.42, G.hitLook(), { adult: true, t: p.moving ? t : 0, pose: "crawl" });
         else {
           G.drawKid(ctx, p.x, p.y + 12, 0.42, G.hitLook(), { adult: true, t, facing: p.facing, pose: p.moving ? "walk" : "stand" });

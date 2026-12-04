@@ -8,6 +8,8 @@
   const ALERT_UP = 65;
   const ALERT_DOWN = 20;
   const TAKEDOWN_R = 30;
+  const ALARM_MS = 5000; // when a guard finds the body you have this long to get out
+  const CHASE_SPEED = 72;
   const STAFF = { x: 14, y: 320, w: 150, h: 116 };
   const VIP = { x: 350, y: 20, w: 176, h: 160 };
   const WALLS = [
@@ -17,7 +19,7 @@
     { x: 342, y: 20, w: 8, h: 168 }, { x: 342, y: 180, w: 40, h: 8 }, { x: 452, y: 180, w: 74, h: 8 },
   ];
   const UNIFORM = { x: 60, y: 400 };
-  const EXIT = { x: 250, y: H - 20, w: 40 };
+  const EXIT = { x: 245, y: H - 20, w: 50 };
   const TABLES = [{ x: 120, y: 110 }, { x: 240, y: 110 }, { x: 260, y: 250 }, { x: 420, y: 300 }];
   const TARGET_LOOK = { ...G.SKINS.wit, hair: "kort", hairColor: "#f0f0f0", eyes: G.EYES.bruin, gender: "jongen", shirt: "#f0e8d0", pants: "#3a2a1a" };
   const GUEST_SHIRTS = ["#c04060", "#4060c0", "#40a060", "#c0a040"];
@@ -33,7 +35,8 @@
     intro:
       "Je eerste contract: de corrupte <strong>casinobaas</strong> in zijn VIP-kamer (rechtsboven).<br>" +
       "Pak eerst het <strong>croupier-uniform</strong> in de personeelsruimte (linksonder). Zonder uniform mag je niet in de personeelsruimte of de VIP-kamer gezien worden.<br>" +
-      "De <strong>lijfwacht</strong> naast de baas ziet van dichtbij door je vermomming. Sluip achter de baas als de lijfwacht wegkijkt en druk <strong>SPATIE</strong>. Ontsnap daarna via de <strong>uitgang</strong> onderaan.",
+      "De <strong>lijfwacht</strong> naast de baas ziet van dichtbij door je vermomming. Sluip achter de baas als de lijfwacht wegkijkt en druk <strong>SPATIE</strong>. Ontsnap daarna via de groene <strong>UITGANG</strong> onderaan in het midden.<br>" +
+      "<strong>Let op:</strong> ziet een bewaker het <strong>lijk</strong>, dan gaat het <strong>alarm</strong> af en heb je nog maar <strong>5 seconden</strong> om buiten te komen!",
 
     drawBackground(ctx, t) {
       this.drawFloor(ctx, t);
@@ -55,6 +58,7 @@
       this.popups = [];
       this.over = false;
       this.won = 0;
+      this.alarm = 0;
     },
 
     popup(text, x, y, color) {
@@ -113,8 +117,10 @@
       p.moving = !!(mx || my);
       if (p.moving) {
         const len = Math.hypot(mx, my);
-        const nx = G.clamp(p.x + (mx / len) * SPEED * s, 22, W - 22);
-        const ny = G.clamp(p.y + (my / len) * SPEED * s, 30, H - 12);
+        // with the alarm going off you run
+        const sp = this.alarm > 0 ? SPEED * 1.3 : SPEED;
+        const nx = G.clamp(p.x + (mx / len) * sp * s, 22, W - 22);
+        const ny = G.clamp(p.y + (my / len) * sp * s, 30, H - 12);
         if (!this.blocked(nx, p.y)) p.x = nx;
         if (!this.blocked(p.x, ny)) p.y = ny;
         if (mx) p.facing = mx;
@@ -125,6 +131,42 @@
       }
       if (this.targetDown && p.y > H - 22 && p.x > EXIT.x && p.x < EXIT.x + EXIT.w) {
         this.won = 1800;
+        this.alarm = 0;
+        return;
+      }
+
+      // a guard who sees the body raises the alarm
+      if (this.targetDown && !this.alarm) {
+        for (const g of [this.enforcer, ...this.guards]) {
+          if (this.looksAt(g, this.target, VIEW_LEN + 20)) {
+            this.alarm = ALARM_MS;
+            this.alarmBy = g;
+            this.popup("ALARM! Het lijk is gevonden!", W / 2, 150, "#ff4040");
+            G.fx.shake(4, 300);
+          }
+        }
+      }
+      if (this.alarm > 0) {
+        this.alarm -= dt;
+        if (this.alarm <= 0) {
+          this.over = true;
+          this.api.fail("Het alarm ging af en je was niet op tijd buiten. De beveiliging heeft je.");
+          return;
+        }
+        // the guards come after you (the door guard stays at his post)
+        for (const g of [this.enforcer, ...this.guards.filter((q) => !q.post)]) {
+          const d = dist(g, p) || 1;
+          g.angle = Math.atan2(p.y - g.y, p.x - g.x);
+          const nx = g.x + ((p.x - g.x) / d) * CHASE_SPEED * s, ny = g.y + ((p.y - g.y) / d) * CHASE_SPEED * s;
+          if (!this.blocked(nx, g.y)) g.x = nx;
+          if (!this.blocked(g.x, ny)) g.y = ny;
+          g.chasing = true;
+          if (d < 16) {
+            this.over = true;
+            this.api.fail("Gepakt door de beveiliging terwijl het alarm loeide.");
+            return;
+          }
+        }
         return;
       }
 
@@ -212,8 +254,18 @@
         ctx.fillStyle = "#c8a050";
         ctx.fillRect(w.x, w.y, w.w, w.h);
       }
-      ctx.fillStyle = "#2a8a4a";
-      ctx.fillRect(EXIT.x, H - 8, EXIT.w, 8);
+      // the exit: double door with a lit sign
+      ctx.fillStyle = "#1a3a24";
+      ctx.fillRect(EXIT.x - 4, H - 14, EXIT.w + 8, 14);
+      ctx.fillStyle = "#2a9a4a";
+      ctx.fillRect(EXIT.x, H - 10, EXIT.w / 2 - 1, 10);
+      ctx.fillRect(EXIT.x + EXIT.w / 2 + 1, H - 10, EXIT.w / 2 - 1, 10);
+      ctx.fillStyle = "#0a2a12";
+      ctx.fillRect(EXIT.x - 2, H - 30, EXIT.w + 4, 14);
+      ctx.fillStyle = "#6eff8a";
+      ctx.font = "bold 10px Segoe UI, Roboto, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("UITGANG", EXIT.x + EXIT.w / 2, H - 19);
     },
 
     render(ctx, t) {
@@ -252,7 +304,7 @@
       for (const g of this.guards) G.drawKid(ctx, g.x, g.y + 12, 0.42, g.look, { adult: true, t, facing: Math.cos(g.angle) >= 0 ? 1 : -1, pose: g.wait > 0 || g.post ? "stand" : "walk" });
       G.drawKid(ctx, this.enforcer.x, this.enforcer.y + 12, 0.46, this.enforcer.look, { adult: true, t, facing: Math.cos(this.enforcer.angle) >= 0 ? 1 : -1, angry: true });
       G.drawShades(ctx, this.enforcer.x, this.enforcer.y + 12, 0.46, Math.cos(this.enforcer.angle) >= 0 ? 1 : -1);
-      G.drawKid(ctx, this.target.x, this.target.y + 12, 0.46, TARGET_LOOK, { adult: true, t, facing: 1, pose: this.target.down ? "down" : "sit", dizzy: this.target.down });
+      G.drawKid(ctx, this.target.x, this.target.y + 12, 0.46, TARGET_LOOK, { adult: true, t, facing: 1, pose: this.target.down ? "down" : "sit" });
       if (!this.target.down) {
         ctx.fillStyle = "#ff4040";
         ctx.font = "bold 10px Segoe UI, Roboto, sans-serif";
@@ -282,6 +334,35 @@
       ctx.font = "bold 10px Segoe UI, Roboto, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText(`ALARM · ${this.disguise ? "vermomd als croupier" : "geen vermomming"} · ${this.targetDown ? "→ uitgang!" : "doelwit: VIP"}`, 12, 30);
+      // after the hit: a pulsing arrow to the exit
+      if (this.targetDown && !this.won) {
+        const ex = EXIT.x + EXIT.w / 2, ey = H - 36;
+        const pulse = 0.6 + 0.4 * Math.sin(t * 8);
+        ctx.fillStyle = `rgba(110,255,138,${pulse})`;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey + 4);
+        ctx.lineTo(ex - 12, ey - 12);
+        ctx.lineTo(ex + 12, ey - 12);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(110,255,138,${0.35 * pulse})`;
+        ctx.setLineDash([6, 6]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(ex, ey - 12);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (this.alarm > 0) {
+        ctx.fillStyle = `rgba(255,0,0,${0.12 + 0.1 * Math.sin(t * 14)})`;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#ff4040";
+        ctx.font = "bold 26px Segoe UI, Roboto, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`ALARM! ${(this.alarm / 1000).toFixed(1)}s`, W / 2, 70);
+        ctx.font = "bold 13px Segoe UI, Roboto, sans-serif";
+        ctx.fillText("Naar de UITGANG!", W / 2, 90);
+      }
       if (this.won) G.drawBanner(ctx, "Ontsnapt! Eerste contract voltooid.", "#6ee07a", H / 2);
       G.drawPopups(ctx, this.popups);
     },

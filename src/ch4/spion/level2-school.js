@@ -11,6 +11,36 @@
   ];
   const TEACHER = { ...G.SKINS.zwart, hair: "kort", hairColor: "#888", eyes: G.EYES.bruin, gender: "meisje", shirt: "#2a2a34", pants: "#15161a" };
 
+  // the rules of each exam, shown in the classroom while you do it
+  const RULES = {
+    lock: ["Slot kraken (5 pinnen)", "De witte pin gaat op en neer.", "Druk SPATIE (of klik) als hij in het GROENE vak staat."],
+    code: ["Codes kraken (3 woorden)", "Elke letter is 3 plaatsen opgeschoven: D = A, E = B, F = C.", "Gebruik de tabel: bovenste letter = code, onderste = echt.", "Kies het goede woord met ↑ ↓ en SPATIE."],
+    disguise: ["Vermomming (3 missies)", "Kies de kleding waarmee je NIET opvalt.", "Kies met ↑ ↓ en bevestig met SPATIE."],
+  };
+
+  function drawRules(ctx, phase, strikes) {
+    const lines = RULES[phase];
+    if (!lines) return;
+    const x = 18, y = 192, w = 400, h = 22 + lines.length * 17;
+    ctx.fillStyle = "rgba(240,232,200,0.95)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 6);
+    ctx.fill();
+    ctx.fillStyle = "#b02020";
+    ctx.fillRect(x + w - 50, y - 4, 30, 8);
+    ctx.textAlign = "left";
+    lines.forEach((ln, i) => {
+      ctx.fillStyle = i ? "#2a2418" : "#7a1a1a";
+      ctx.font = i ? "12px Segoe UI, Roboto, sans-serif" : "bold 13px Segoe UI, Roboto, sans-serif";
+      ctx.fillText(i ? "• " + ln : "REGELS — " + ln, x + 10, y + 18 + i * 17);
+    });
+    ctx.fillStyle = "#7a1a1a";
+    ctx.font = "bold 11px Segoe UI, Roboto, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`Max. ${STRIKES} fouten (nu ${strikes})`, x + w - 10, y + h - 6);
+    ctx.textAlign = "center";
+  }
+
   const encode = (w) => w.replace(/[A-Z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 65 + SHIFT) % 26) + 65));
 
   function drawClassroom(ctx) {
@@ -27,7 +57,7 @@
     ctx.fillStyle = "rgba(255,255,255,0.12)";
     ctx.font = "12px Segoe UI, Roboto, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("A→D  B→E  C→F ...", 124, 52);
+    ctx.fillText("", 124, 52);
   }
 
   G.CAREER_LEVELS.spion[2] = {
@@ -199,14 +229,25 @@
           }
         }
         ctx.fillStyle = "#fff";
-        ctx.font = "bold 16px Segoe UI, Roboto, sans-serif";
-        ctx.fillText(`Slot kraken: pin ${Math.min(PINS, this.pin + 1)}/${PINS} — SPATIE in het groen`, W / 2, 215);
+        ctx.font = "bold 13px Segoe UI, Roboto, sans-serif";
+        ctx.fillText(`pin ${Math.min(PINS, this.pin + 1)}/${PINS}`, W / 2 - 0, 186);
       } else if (this.phase === "code") {
         ctx.fillStyle = "#e8f0e8";
-        ctx.font = "bold 34px Courier New, monospace";
-        ctx.fillText(this.coded, 270, 120);
-        ctx.font = "13px Segoe UI, Roboto, sans-serif";
-        ctx.fillText(`Code ${this.round + 1}/${this.words.length}: wat staat er?`, 270, 160);
+        ctx.font = "bold 30px Courier New, monospace";
+        ctx.fillText(this.coded, 270, 82);
+        ctx.font = "12px Segoe UI, Roboto, sans-serif";
+        ctx.fillText(`Code ${this.round + 1}/${this.words.length}: wat staat er?`, 270, 102);
+        // decoding table in chalk: code letter above, real letter below
+        ctx.font = "bold 11px Courier New, monospace";
+        for (let i = 0; i < 26; i++) {
+          const x = 122 + i * 11.6;
+          const real = String.fromCharCode(65 + i), code = String.fromCharCode(65 + ((i + SHIFT) % 26));
+          const used = this.coded.includes(code);
+          ctx.fillStyle = used ? "#ffe066" : "rgba(232,240,232,0.75)";
+          ctx.fillText(code, x, 130);
+          ctx.fillText("↓", x, 146);
+          ctx.fillText(real, x, 162);
+        }
         this.choice.draw(ctx, t);
       } else if (this.phase === "disguise") {
         ctx.fillStyle = "#e8f0e8";
@@ -219,6 +260,7 @@
         G.drawBanner(ctx, "Geslaagd! Je bent geheim agent.", "#6ee07a", 120);
       }
 
+      if (this.phase !== "done") drawRules(ctx, this.phase, this.strikes);
       if (this.feedback) G.drawBubble(ctx, 450, H - 150, this.feedback.text, this.feedback.good ? "#d8ffd8" : "#ffd8d8");
       ctx.fillStyle = "#fff";
       ctx.font = "bold 13px Segoe UI, Roboto, sans-serif";

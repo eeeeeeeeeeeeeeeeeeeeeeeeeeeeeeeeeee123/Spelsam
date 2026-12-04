@@ -2,13 +2,18 @@
   const { W, H } = G;
   const R = 12;
   const SPEED = 150;
-  const HP = 5;
-  const INVULN_MS = 700;
-  const FIRE_MS = 300;
-  const BULLET_SPEED = 620;
-  const FOE_HP = 18;
-  const FOE_SPEED = 135;
-  const KNIFE_SPEED = 290;
+  const HP = 6;
+  const INVULN_MS = 850;
+  const FIRE_MS = 210;
+  const BULLET_SPEED = 660;
+  const FOE_HP = 13;
+  const FOE_SPEED = 120;
+  const KNIFE_SPEED = 240;
+  const WINDUP_MS = 780;
+  const FLASHES = 3;
+  const FLASH_R = 75;
+  const FLASH_STUN = 2600;
+  const FLASH_FLIGHT = 450;
   const SMOKE_MS = 900;
   const INTRO_MS = 2800;
   const COUNTERS = [
@@ -71,7 +76,8 @@
     intro:
       "Je contract: een <strong>geheim document</strong> uit een hotel in Pyongyang halen. Maar een <strong>spion</strong> is je voor...<br>" +
       "Hij schiet <strong>verdovingspijltjes</strong> en verdwijnt in een <strong>rookbom</strong> (let op het rode <strong>!</strong> waar hij weer opduikt).<br>" +
-      "Lopen met <strong>pijltjes / WASD</strong>, mik met de <strong>muis</strong>, schiet met <strong>klik</strong> / <strong>SPATIE</strong>. De keukenbanken houden alles tegen.",
+      "Lopen met <strong>WASD / pijltjes</strong>, mik met de <strong>muis</strong>, schiet met <strong>klik</strong> (ingedrukt = doorvuren). De keukenbanken houden alles tegen.<br>" +
+      "<strong>G</strong> = <strong>flitsgranaat</strong> (3 stuks) naar je muis: is de spion dichtbij de knal, dan staat hij even <strong>verblind</strong> stil en doen je schoten dubbele schade.",
 
     drawBackground(ctx, t) {
       drawKitchen(ctx, t);
@@ -89,6 +95,17 @@
       this.flash = 0;
       this.over = false;
       this.won = 0;
+      this.flashLeft = FLASHES;
+      this.bangs = [];
+      this.whiteout = 0;
+    },
+
+    // G: flashbang toward the mouse
+    onGadget() {
+      if (this.over || this.won || this.flashLeft <= 0 || this.f.state === "talk") return;
+      this.flashLeft--;
+      const p = this.p;
+      this.bangs.push({ sx: p.x, sy: p.y - 10, tx: this.aim.x, ty: this.aim.y, t: 0 });
     },
 
     popup(text, x, y, color) {
@@ -156,11 +173,36 @@
         collide(p);
       }
       p.facing = this.aim.x >= p.x ? 1 : -1;
-      f.facing = p.x >= f.x ? 1 : -1;
+      if (!(f.stun > 0)) f.facing = p.x >= f.x ? 1 : -1;
+      this.whiteout = Math.max(0, this.whiteout - dt);
+
+      // flashbangs
+      for (const bg of this.bangs) {
+        bg.t += dt;
+        if (bg.t >= FLASH_FLIGHT && !bg.done) {
+          bg.done = true;
+          this.whiteout = 260;
+          G.fx.sparks(bg.tx, bg.ty, 22, "#ffffff");
+          if (f.state !== "smoke" && dist(f, { x: bg.tx, y: bg.ty }) < FLASH_R) {
+            f.stun = FLASH_STUN;
+            this.popup("VERBLIND!", f.x, f.y - 44, "#ffffff");
+          }
+        }
+      }
+      this.bangs = this.bangs.filter((bg) => !bg.done);
+      if (f.stun > 0) {
+        // blinded: he stands still and does nothing
+        f.stun -= dt;
+        f.state = f.state === "smoke" ? "smoke" : "dash";
+        f.goal = { x: f.x, y: f.y };
+        f.timer = 1500;
+      }
 
       // spy: dash to a spot, fire darts, every third round vanish in smoke
-      f.timer -= dt;
-      if (f.state === "talk") {
+      if (!(f.stun > 0)) f.timer -= dt;
+      if (f.stun > 0) {
+        // nothing
+      } else if (f.state === "talk") {
         if (f.timer <= 0) {
           f.state = "dash";
           f.goal = freeSpot();
@@ -175,7 +217,7 @@
         }
         if (d < 6 || f.timer <= 0) {
           f.state = "windup";
-          f.timer = 550;
+          f.timer = WINDUP_MS;
         }
       } else if (f.state === "windup" && f.timer <= 0) {
         this.throwKnives();
@@ -186,7 +228,7 @@
           f.smokeAt = { x: f.x, y: f.y };
           // reappear behind you
           const a = Math.atan2(p.y - f.y, p.x - f.x);
-          const spot = { x: G.clamp(p.x + Math.cos(a) * 90, 40, W - 40), y: G.clamp(p.y + Math.sin(a) * 90, 70, H - 30) };
+          const spot = { x: G.clamp(p.x + Math.cos(a) * 120, 40, W - 40), y: G.clamp(p.y + Math.sin(a) * 120, 70, H - 30) };
           f.reappear = inCounter(spot.x, spot.y) ? freeSpot() : spot;
         } else {
           f.state = "dash";
@@ -200,7 +242,7 @@
           f.y = f.reappear.y;
           f.vis = 1;
           f.state = "windup";
-          f.timer = 650;
+          f.timer = WINDUP_MS + 200;
           f.cycle++;
         }
       }
@@ -210,7 +252,7 @@
         k.y += k.vy * s;
         k.rot = Math.atan2(k.vy, k.vx) + Math.PI;
         if (k.x < 0 || k.x > W || k.y < 40 || k.y > H || inCounter(k.x, k.y)) k.done = true;
-        else if (dist(k, { x: p.x, y: p.y - 10 }) < R + 3) {
+        else if (dist(k, { x: p.x, y: p.y - 10 }) < R + 1) {
           k.done = true;
           this.hurt();
         }
@@ -224,7 +266,7 @@
         if (b.x < 0 || b.x > W || b.y < 40 || b.y > H || inCounter(b.x, b.y)) b.done = true;
         else if (f.state !== "smoke" && dist(b, { x: f.x, y: f.y - 10 }) < R + 4) {
           b.done = true;
-          f.hp--;
+          f.hp -= f.stun > 0 ? 2 : 1;
           f.flash = 90;
           if (f.hp <= 0) {
             this.won = 3000;
@@ -252,7 +294,13 @@
         ctx.fillText("!", f.reappear.x, f.reappear.y - 24);
       }
       if (f.state !== "smoke") {
-        const hand = G.drawKid(ctx, f.x, f.y + 14, 0.5, FOE_LOOK, { adult: true, t, facing: f.facing, pose: this.won ? "down" : f.state === "dash" ? "walk" : "stand", flash: f.flash > 0, dizzy: !!this.won, angry: !this.won, armAngle: f.state === "windup" ? -1.4 : -0.1 });
+        const hand = G.drawKid(ctx, f.x, f.y + 14, 0.5, FOE_LOOK, { adult: true, t, facing: f.facing, pose: this.won ? "down" : f.state === "dash" && !(f.stun > 0) ? "walk" : "stand", flash: f.flash > 0, angry: !this.won, eyesClosed: f.stun > 0, armAngle: f.stun > 0 ? -2.2 : f.state === "windup" ? -1.4 : -0.1 });
+        if (f.stun > 0 && !this.won) {
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 11px Segoe UI, Roboto, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("✶ verblind ✶", f.x, f.y - 46);
+        }
         if (!this.won) {
           G.drawShades(ctx, f.x, f.y + 14, 0.5, f.facing);
           if (f.state === "windup") G.drawPistol(ctx, hand.x, hand.y, Math.atan2(p.y - f.y, p.x - f.x), 0.6, "#555");
@@ -267,6 +315,21 @@
       const hand = G.drawKid(ctx, p.x, p.y + 14, 0.5, G.hitLook(), { adult: true, t, facing: p.facing, pose: p.moving ? "walk" : "stand", flash: p.invuln > 0, armAngle: G.clamp(p.facing === 1 ? ang : Math.PI - ang, -1.4, 1) });
       G.drawTie(ctx, p.x, p.y + 14, 0.5);
       G.drawPistol(ctx, hand.x, hand.y, ang, 0.7);
+
+      // flashbangs in flight
+      for (const bg of this.bangs) {
+        const k = Math.min(1, bg.t / FLASH_FLIGHT);
+        const x = bg.sx + (bg.tx - bg.sx) * k, y = bg.sy + (bg.ty - bg.sy) * k - Math.sin(k * Math.PI) * 40;
+        ctx.fillStyle = "#4a4a4a";
+        ctx.beginPath();
+        ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(bg.tx, bg.ty, FLASH_R, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       ctx.fillStyle = "#333";
       for (const b of this.bullets) ctx.fillRect(b.x - 2, b.y - 1, 4, 2);
@@ -304,6 +367,13 @@
       ctx.font = "18px Segoe UI, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText("❤".repeat(Math.max(0, p.hp)), 12, 64);
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.fillStyle = this.flashLeft ? "#3a3a3a" : "rgba(0,0,0,0.35)";
+      ctx.fillText(`G = flitsgranaat ×${this.flashLeft}`, 12, 84);
+      if (this.whiteout > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${(this.whiteout / 260) * 0.7})`;
+        ctx.fillRect(0, 0, W, H);
+      }
       G.drawPopups(ctx, this.popups);
     },
 

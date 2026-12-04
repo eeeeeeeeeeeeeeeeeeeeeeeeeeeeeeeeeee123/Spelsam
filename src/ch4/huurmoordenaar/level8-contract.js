@@ -82,6 +82,23 @@
     // agents walking in front of the stage
     for (const a of s.agents) G.drawKid(ctx, a.x, STAGE_Y + 6, 0.62, AGENT_LOOK, { adult: true, t, facing: a.dir, pose: "walk" });
     for (const a of s.agents) G.drawShades(ctx, a.x, STAGE_Y + 6, 0.62, a.dir);
+    // clear markers: when he can be hit, and who you must not hit
+    ctx.textAlign = "center";
+    if (s.pres.visible && !s.pres.fallen) {
+      const hy = STAGE_Y + (-22 - 52) * 0.6 - 26;
+      if (!s.pres.duck) {
+        ctx.fillStyle = "#6eff8a";
+        ctx.font = "bold 9px Segoe UI, Roboto, sans-serif";
+        ctx.fillText("▼ NU! (hoofd)", LECTERN.x, hy - 4);
+      } else {
+        ctx.fillStyle = "rgba(255,255,255,0.6)";
+        ctx.font = "bold 8px Segoe UI, Roboto, sans-serif";
+        ctx.fillText("verstopt...", LECTERN.x, STAGE_Y - 36);
+      }
+    }
+    ctx.font = "bold 7px Segoe UI, Roboto, sans-serif";
+    ctx.fillStyle = "#ff6060";
+    for (const a of s.agents) ctx.fillText("AGENT", a.x, STAGE_Y - 50);
     // the wig flying off
     if (s.wig) {
       ctx.fillStyle = "#f0c030";
@@ -95,9 +112,11 @@
   G.CAREER_LEVELS.huurmoordenaar[8] = {
     title: "Level 8 — Contract: President Goudkuif (28 jaar)",
     intro:
-      "Je nieuwe contract: <strong>President Goudkuif</strong> tijdens zijn speech. Jij ligt met je sluipschuttersgeweer in een raam aan de overkant.<br>" +
-      "Mik met de <strong>muis</strong>, schiet met <strong>klik</strong> / <strong>SPATIE</strong> als hij boven het spreekgestoelte uitkomt. Raak geen <strong>agenten</strong>!<br>" +
-      "Na elk schot zoekt een <strong>zoeklicht</strong> je raam: wissel snel van raam met <strong>← →</strong>. De speech duurt <strong>80 seconden</strong>. Er zit een verrassing in dit contract...",
+      "Je nieuwe contract: <strong>President Goudkuif</strong> (de man met de gouden kuif) tijdens zijn speech. Jij ligt met je sluipschuttersgeweer in een van <strong>3 ramen</strong> aan de overkant.<br>" +
+      "<strong>1.</strong> Wacht tot hij <strong>opstaat</strong> achter het spreekgestoelte (groen <strong>NU!</strong>) en schiet op zijn <strong>hoofd</strong>: muis mikken, <strong>klik</strong> / SPATIE schieten. Je hebt <strong>3 treffers</strong> nodig.<br>" +
+      "<strong>2.</strong> Raak <strong>geen agenten</strong> (zwarte pakken, rood label).<br>" +
+      "<strong>3.</strong> Na elk schot zoekt een <strong>zoeklicht</strong> je raam (onderaan zie je welk raam): ga met <strong>← →</strong> naar een ander raam voordat het er is.<br>" +
+      "De speech duurt <strong>80 seconden</strong>. Er zit een verrassing in dit contract...",
 
     drawBackground(ctx, t) {
       drawScene(ctx, t, 0, { pres: { visible: true }, agents: [] });
@@ -175,6 +194,7 @@
         const out = OUTCOMES[this.hits];
         this.hits++;
         this.popup(out.text, W / 2, 70, out.kind === "kuif" ? "#ffd24a" : "#6ee07a");
+        this.news = { text: out.kind === "karton" ? "Een kartonnen Goudkuif! De echte komt zo tevoorschijn..." : out.kind === "robot" ? "Een robot-dubbelganger! Wacht op de échte..." : "", life: 2800 };
         if (out.kind === "kuif") {
           pr.bald = true;
           this.wig = { x: LECTERN.x, y: headY - 12, vx: 90, vy: -160, r: 0 };
@@ -192,6 +212,10 @@
       if (this.over) return;
       const s = dt / 1000;
       this.recoil = Math.max(0, this.recoil - dt);
+      if (this.news) {
+        this.news.life -= dt;
+        if (this.news.life <= 0) this.news = null;
+      }
       this.sparks = Math.max(0, this.sparks - dt);
       this.popups = G.updatePopups(this.popups, dt);
       for (const m of this.marks) m.life -= dt;
@@ -305,25 +329,49 @@
       ctx.arc(a.x, a.y, SCOPE_R, 0, Math.PI * 2);
       ctx.stroke();
 
-      // your three windows
+      // your building with the three windows, and the searchlight hunting for you
+      ctx.fillStyle = "rgba(20,22,28,0.92)";
+      ctx.fillRect(W / 2 - 150, H - 52, 300, 52);
       for (let i = 0; i < 3; i++) {
         const x = W / 2 - 90 + i * 90;
-        ctx.fillStyle = i === this.win ? "#6ee07a" : "rgba(255,255,255,0.3)";
-        ctx.fillRect(x - 16, H - 28, 32, 20);
-        if (this.light && this.light.target === i) {
-          ctx.fillStyle = `rgba(255,250,200,${0.4 + 0.4 * Math.sin(t * 15)})`;
-          ctx.fillRect(x - 16, H - 28, 32, 20);
+        ctx.fillStyle = i === this.win ? "#6ee07a" : "#3a3e48";
+        ctx.fillRect(x - 18, H - 36, 36, 26);
+        if (i === this.win) {
+          ctx.fillStyle = "#101010";
+          ctx.font = "bold 9px Segoe UI, Roboto, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("JIJ", x, H - 19);
         }
       }
+      if (this.light) {
+        const l = this.light;
+        const k = 1 - Math.max(0, l.timer) / LIGHT_DELAY;
+        const tx = W / 2 - 90 + l.target * 90;
+        const bx = W / 2 - 150 + (tx - (W / 2 - 150)) * k;
+        ctx.fillStyle = `rgba(255,250,190,${0.25 + 0.35 * k})`;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 160, H);
+        ctx.lineTo(bx - 22, H - 40);
+        ctx.lineTo(bx + 22, H - 40);
+        ctx.fill();
+        G.drawBanner(ctx, l.target === this.win ? "ZOEKLICHT komt naar jouw raam! ← → wisselen!" : "Zoeklicht gaat naar je oude raam... veilig", l.target === this.win ? "#ffe066" : "#9fd3ff", 150);
+      }
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 11px Segoe UI, Roboto, sans-serif";
+      ctx.font = "bold 10px Segoe UI, Roboto, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(this.moving > 0 ? "verhuizen..." : "← → ander raam", W / 2, H - 34);
-      if (this.light) G.drawBanner(ctx, "ZOEKLICHT! Wissel van raam!", "#ffe066", 150);
+      ctx.fillText(this.moving > 0 ? "verhuizen naar ander raam..." : "← → ander raam", W / 2, H - 41);
 
+      // the objective, always on screen
+      ctx.fillStyle = "rgba(0,0,0,0.62)";
+      ctx.fillRect(0, 0, W, 44);
       ctx.textAlign = "left";
-      ctx.font = "bold 13px Segoe UI, Roboto, sans-serif";
-      ctx.fillText(`Raak ${this.hits}/${HITS} · gezien ${HEAT - this.heat}/${HEAT} · agenten ${this.strikes}/${STRIKES}`, 12, 22);
+      ctx.fillStyle = "#ffd24a";
+      ctx.font = "bold 12px Segoe UI, Roboto, sans-serif";
+      ctx.fillText("OPDRACHT: schiet Goudkuif in zijn hoofd als hij opstaat (groen NU!)", 10, 17);
+      ctx.fillStyle = "#fff";
+      ctx.font = "12px Segoe UI, Roboto, sans-serif";
+      ctx.fillText(`Treffers ${this.hits}/${HITS}   ·   zoeklicht vond je ${HEAT - this.heat}/${HEAT}   ·   agenten geraakt ${this.strikes}/${STRIKES}   ·   speech nog ${Math.max(0, Math.ceil(this.speech / 1000))}s`, 10, 35);
+      if (this.news && this.news.text) G.drawBanner(ctx, this.news.text, "#ffe066", 110);
       if (this.won) {
         G.drawBanner(ctx, "De opdrachtgever wilde... alleen zijn kuif!", "#ffd24a", 200);
         if (this.won < 2400) G.drawBanner(ctx, "Contract voltooid. 💇", "#6ee07a", 250);

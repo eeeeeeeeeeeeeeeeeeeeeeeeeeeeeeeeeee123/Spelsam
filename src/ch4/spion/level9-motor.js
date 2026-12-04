@@ -7,12 +7,13 @@
   const SHOT_COOLDOWN = 300;
   const BULLET_SPEED = 600;
   const OBST_MS = 1400;
-  const POLICE_MS = 5000;
-  const POLICE_SPEED = 70;
-  const TIRE_HP = 3;
-  const CATCH_RANGE = 110;
-  const CATCH_RATE = 48;
-  const CATCH_DRAIN = 14;
+  const POLICE_MS = 7000;
+  const POLICE_SPEED = 58;
+  const TIRE_HP = 2;
+  const CATCH_RANGE = 85;
+  const CATCH_RATE = 26;
+  const CATCH_DRAIN = 22;
+  const LOOKAHEAD = 270; // things exist this far above the screen and are announced at the top edge
   const WEAVE = 95;
   const BLOCK_MS = 5200;
   const BLOCK_GAP = 78;
@@ -42,7 +43,7 @@
     title: "Level 9 — Vlucht door Pyongyang (29 jaar)",
     intro:
       "Met het document op zak scheur je op een gestolen <strong>motor</strong> door Pyongyang, op weg naar de haven.<br>" +
-      "Stuur met de <strong>pijltjes / WASD</strong>, ontwijk auto's en rij door het <strong>gat</strong> in de <strong>wegversperringen</strong>.<br>" +
+      "Stuur met de <strong>pijltjes / WASD</strong>, ontwijk auto's en rij door het <strong>gat</strong> in de <strong>wegversperringen</strong>. Wat eraan komt zie je al aan de <strong>bovenrand</strong> (gele pijltjes = auto, rode balk = versperring met het groene gat).<br>" +
       "Schiet op de <strong>banden</strong> van de politie: mik met de <strong>muis</strong>, schiet met <strong>klik</strong> of <strong>SPATIE</strong>. Haal de haven: <strong>60 seconden</strong>!",
 
     drawBackground(ctx, t) {
@@ -137,7 +138,7 @@
       this.obstTimer -= dt;
       if (this.obstTimer <= 0) {
         this.obstTimer = OBST_MS - Math.min(700, this.scroll * 0.02) + Math.random() * 500;
-        this.obstacles.push({ x: ROAD.x + 20 + Math.random() * (ROAD.w - 40), y: -30, col: G.pick(["#5080c0", "#c0a050", "#50a060", "#9050a0"]) });
+        this.obstacles.push({ x: ROAD.x + 20 + Math.random() * (ROAD.w - 40), y: -30 - LOOKAHEAD, col: G.pick(["#5080c0", "#c0a050", "#50a060", "#9050a0"]) });
       }
       for (const o of this.obstacles) {
         o.y += SCROLL * s;
@@ -149,8 +150,10 @@
       this.blockTimer -= dt;
       if (this.blockTimer <= 0) {
         this.blockTimer = BLOCK_MS + Math.random() * 1500;
-        this.blocks.push({ y: -20, gap: ROAD.x + 20 + Math.random() * (ROAD.w - 40 - BLOCK_GAP), hit: false });
-        this.obstacles = this.obstacles.filter((o) => o.y > 60);
+        const by = -20 - LOOKAHEAD;
+        this.blocks.push({ y: by, gap: ROAD.x + 20 + Math.random() * (ROAD.w - 40 - BLOCK_GAP), hit: false });
+        // no cars right in front of a roadblock
+        this.obstacles = this.obstacles.filter((o) => Math.abs(o.y - by) > 90);
       }
       for (const b of this.blocks) {
         b.y += SCROLL * s;
@@ -215,6 +218,36 @@
       this.bullets = this.bullets.filter((b) => !b.done);
     },
 
+    // early warnings at the top edge for what is still above the screen
+    drawLookahead(ctx, t) {
+      for (const o of this.obstacles) {
+        if (o.y > -24) continue;
+        const k = 1 - (-o.y - 24) / LOOKAHEAD;
+        ctx.fillStyle = `rgba(255,210,60,${0.35 + 0.6 * k})`;
+        ctx.beginPath();
+        ctx.moveTo(o.x - 9, 4);
+        ctx.lineTo(o.x + 9, 4);
+        ctx.lineTo(o.x, 4 + 8 + k * 8);
+        ctx.fill();
+      }
+      for (const b of this.blocks) {
+        if (b.y > -10) continue;
+        const k = 1 - (-b.y - 10) / LOOKAHEAD;
+        ctx.globalAlpha = 0.4 + 0.6 * k;
+        ctx.fillStyle = "#c02020";
+        ctx.fillRect(ROAD.x, 0, ROAD.w, 6);
+        ctx.fillStyle = "#6ee07a";
+        ctx.fillRect(b.gap, 0, BLOCK_GAP, 6);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 10px Segoe UI, Roboto, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("VERSPERRING", ROAD.x + ROAD.w / 2, 18);
+        ctx.fillStyle = "#6ee07a";
+        ctx.fillText("▼ GAT", b.gap + BLOCK_GAP / 2, 30);
+        ctx.globalAlpha = 1;
+      }
+    },
+
     render(ctx, t) {
       this.drawRoad(ctx, this.scroll);
       for (const o of this.obstacles) drawCar(ctx, o.x, o.y, o.col, false, t);
@@ -256,6 +289,7 @@
       G.drawShades(ctx, p.x, p.y + 6, 0.4);
 
       for (const b of this.bullets) { ctx.fillStyle = "#ffe066"; ctx.fillRect(b.x - 2, b.y - 2, 4, 4); }
+      this.drawLookahead(ctx, t);
 
       // crosshair
       ctx.strokeStyle = "rgba(255,255,255,0.8)";

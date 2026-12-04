@@ -2,9 +2,10 @@
   const { W, H } = G;
   const BX = 150; // the balloon stays here on screen, the land scrolls
   const SCROLL = 70;
-  const LIFT = 150;
-  const SINK = 55;
-  const VMAX = 70;
+  const LIFT = 260;
+  const SINK = 80;
+  const VENT = 240; // ↓ lets hot air out: drop faster
+  const VMAX = 115;
   const GRAVITY = 260;
   const HP = 3;
   const PACKAGES = 12;
@@ -14,8 +15,9 @@
   const HIT_R = 30;
   const LIGHT_LEN = 330;
   const LIGHT_ARC = 0.13;
-  const FLAK_WARN = 900;
-  const FLAK_R = 34;
+  const FLAK_WARN = 1700;
+  const FLAK_R = 30;
+  const FLAK_HIT = FLAK_R + 8;
   const STARS = Array.from({ length: 45 }, () => ({ x: Math.random() * W, y: Math.random() * 220 }));
 
   // ground height at world x: rolling hills with a few sharp peaks
@@ -32,7 +34,7 @@
     title: "Level 5 — Ballonmissie (25 jaar)",
     intro:
       "Met een luchtballon zweef je 's nachts over Noord-Korea om <strong>pakketjes</strong> met nieuws en radio's te droppen.<br>" +
-      "<strong>↑</strong> ingedrukt = brander aan (stijgen), loslaten = zakken. Pas op voor <strong>bergtoppen</strong>.<br>" +
+      "<strong>↑</strong> ingedrukt = brander aan (stijgen), loslaten = zakken, <strong>↓</strong> = snel dalen. Pas op voor <strong>bergtoppen</strong>.<br>" +
       "<strong>SPATIE</strong> = pakketje droppen. Het valt even: drop als het <strong>verlichte kruis</strong> onder het <strong>witte pijltje</strong> staat. Blijf uit de <strong>zoeklichten</strong>: daar komt luchtafweer op af. Raak <strong>5 doelen</strong>.",
 
     drawBackground(ctx, t) {
@@ -109,7 +111,7 @@
 
       this.scroll += SCROLL * s;
       // burner: lift while held, otherwise slowly sink
-      this.vy += (G.held.up ? -LIFT : SINK) * s;
+      this.vy += (G.held.up ? -LIFT : G.held.down ? VENT : SINK) * s;
       this.vy = G.clamp(this.vy, -VMAX, VMAX);
       this.y += this.vy * s;
       if (this.y < 50) {
@@ -154,7 +156,7 @@
         if (inBeam) {
           l.seen += dt;
           if (l.seen > 350) {
-            l.seen = -900;
+            l.seen = -1800;
             this.flak.push({ x: BX + 10, y: this.y + (Math.random() - 0.5) * 20, warn: FLAK_WARN, boom: 0, scroll: true });
             this.popup("GEZIEN!", BX, this.y - 70, "#ff4040");
           }
@@ -163,8 +165,8 @@
       // random flak too
       this.flakTimer -= dt;
       if (this.flakTimer <= 0) {
-        this.flakTimer = 2600 + Math.random() * 1600;
-        this.flak.push({ x: BX + 40 + Math.random() * 160, y: 60 + Math.random() * 220, warn: FLAK_WARN + 300, boom: 0, scroll: true });
+        this.flakTimer = 3800 + Math.random() * 2200;
+        this.flak.push({ x: BX + 60 + Math.random() * 180, y: 60 + Math.random() * 220, warn: FLAK_WARN + 300, boom: 0, scroll: true });
       }
       for (const f of this.flak) {
         if (f.scroll) f.x -= SCROLL * s;
@@ -172,7 +174,7 @@
           f.warn -= dt;
           if (f.warn <= 0) {
             f.boom = 450;
-            if (Math.hypot(BX - f.x, this.y - 10 - f.y) < FLAK_R + 18) this.hurt("Luchtafweer!");
+            if (Math.hypot(BX - f.x, this.y - 10 - f.y) < FLAK_HIT) this.hurt("Luchtafweer!");
           }
         } else {
           f.boom -= dt;

@@ -209,7 +209,7 @@
       if (inMud && grounded) speed *= MUD;
 
       p.buffer = Math.max(0, p.buffer - dt);
-      const wantJump = p.buffer > 0 || (G.held.up && grounded);
+      const wantJump = p.buffer > 0;
       if (wantJump && grounded && !p.crawl) {
         p.buffer = 0;
         const wall = COURSE.find((o) => o.type === "wall" && o.x - p.x >= -12 && o.x - p.x < 34);

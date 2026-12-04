@@ -24,6 +24,9 @@
     { type: "gap", x: 2400, w: 90 }, { type: "laundry", x: 2580 },
   ];
   const LOW = { table: 30, pot: 34, chimney: 40 };
+  // how far each obstacle reaches left and right of its x (matches the drawing)
+  const SPAN = { table: [-6, 38], pot: [-4, 30], chimney: [0, 24], pan: [-3, 36], laundry: [-10, 30] };
+  const BUFFER_MS = 160;
   const CONTACT_LOOK = { ...G.SKINS.wit, hair: "kort", hairColor: "#1a1212", eyes: G.EYES.bruin, gender: "jongen", shirt: "#5a4a3a", pants: "#3a2a1a" };
   const AGENT_LOOK = { ...G.SKINS.wit, hair: "kort", hairColor: "#1a1212", eyes: G.EYES.bruin, gender: "jongen", shirt: "#111", pants: "#111" };
 
@@ -63,7 +66,7 @@
     title: "Level 6 — Verraden (26 jaar)",
     intro:
       "Je geeft de foto's van de parade af aan je contactpersoon in een theehuis in Pyongyang...<br>" +
-      "Als het misgaat: <strong>VLUCHT</strong>! Houd <strong>→</strong> ingedrukt om te rennen, <strong>↑</strong> springen over tafels, pannen en tussen de daken, <strong>↓</strong> bukken onder vliegende pannen en waslijnen.<br>" +
+      "Als het misgaat: <strong>VLUCHT</strong>! Houd <strong>→</strong> ingedrukt om te rennen, <strong>SPATIE</strong> of <strong>↑</strong> springen over tafels, potten, schoorstenen en tussen de daken, <strong>↓</strong> bukken onder vliegende pannen en waslijnen.<br>" +
       "Struikel je, dan halen de agenten je in.",
 
     drawBackground(ctx, t) {
@@ -72,13 +75,21 @@
 
     start(api) {
       this.api = api;
-      this.p = { x: 120, y: 0, vy: 0, duck: false, stumble: 0 };
+      this.p = { x: 120, y: 0, vy: 0, duck: false, stumble: 0, buffer: 0 };
       this.chaserX = this.p.x - START_GAP;
       this.phase = "talk";
       this.line = 0;
       this.timer = 1600;
       this.over = false;
       this.popups = [];
+    },
+
+    // one jump per key press (holding the key does not keep bouncing)
+    onAction() {
+      this.p.buffer = BUFFER_MS;
+    },
+    onDirection(dx, dy, repeat) {
+      if (dy < 0 && !repeat) this.p.buffer = BUFFER_MS;
     },
 
     stumble(text) {
@@ -131,7 +142,11 @@
       const grounded = p.y >= 0;
       p.duck = grounded && G.held.down;
       const speed = G.held.right ? (p.duck ? RUN * 0.55 : RUN) : 0;
-      if (G.held.up && grounded && !p.duck) p.vy = -JUMP_V;
+      p.buffer = Math.max(0, p.buffer - dt);
+      if (p.buffer > 0 && grounded && !p.duck) {
+        p.vy = -JUMP_V;
+        p.buffer = 0;
+      }
       p.vy += GRAVITY * s;
       p.y = Math.min(0, p.y + p.vy * s);
       if (p.y >= 0) p.vy = 0;
@@ -147,10 +162,12 @@
           }
           continue;
         }
-        if (!(p.x <= o.x && nx > o.x)) continue;
+        // checked the whole time you are over/under it, so the reaction is immediate
+        const [a, b] = SPAN[o.type];
+        if (!(nx + 5 > o.x + a && nx - 5 < o.x + b)) continue;
         if (LOW[o.type] && -p.y < LOW[o.type]) {
           o.hit = true;
-          this.stumble("Struikel!");
+          this.stumble(o.type === "chimney" ? "BONK! Schoorsteen!" : "Struikel!");
           return;
         }
         if ((o.type === "pan" || o.type === "laundry") && !p.duck) {

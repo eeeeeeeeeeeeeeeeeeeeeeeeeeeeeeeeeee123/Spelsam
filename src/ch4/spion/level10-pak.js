@@ -7,14 +7,15 @@
   const FIRE_MS = 260;
   const BULLET_SPEED = 620;
   const COUNTDOWN_MS = 100000;
-  const HACK_MS = 2600;
+  const HACK_MS = 1500;
   const PAK_SPEED = 55;
   const PAK_STUN = 1600;
   const PAK_AIM = 1200;
   const PAK_SHOT = 300;
-  const DOG_SPEED = 120;
-  const DOG_HP = 3;
-  const DOG_RESPAWN = 7000;
+  const DOG_SPEED = 92;
+  const DOG_HP = 2;
+  const DOG_RESPAWN = 11000;
+  const DOG_COOL = 1400; // after a bite the dog backs off for a moment
   const SILO = { x: W / 2, y: 225, r: 62 };
   const PANELS = [{ x: 64, y: 84 }, { x: W - 64, y: 84 }, { x: W / 2, y: H - 40 }];
   const CRATES = [{ x: 130, y: 250, w: 40, h: 40 }, { x: 370, y: 250, w: 40, h: 40 }, { x: 250, y: 90, w: 40, h: 30 }];
@@ -123,7 +124,7 @@
       p.invuln = INVULN_MS;
       this.flash = 300;
       this.popup(text, p.x, p.y - 40, "#ff6b6b");
-      for (const pn of this.panels) if (!pn.done) pn.progress = Math.max(0, pn.progress - 600);
+      for (const pn of this.panels) if (!pn.done) pn.progress = Math.max(0, pn.progress - 300);
       if (p.hp <= 0) {
         this.over = true;
         this.api.fail("Generaal Pak heeft je te pakken. De raket stijgt op...");
@@ -217,14 +218,17 @@
           continue;
         }
         const d = dist(dg, p) || 1;
+        dg.cool = Math.max(0, (dg.cool || 0) - dt);
         dg.facing = p.x >= dg.x ? 1 : -1;
-        dg.x += ((p.x - dg.x) / d) * DOG_SPEED * s;
-        dg.y += ((p.y - dg.y) / d) * DOG_SPEED * s;
+        const dir = dg.cool > 0 ? -0.6 : 1;
+        dg.x += ((p.x - dg.x) / d) * DOG_SPEED * dir * s;
+        dg.y += ((p.y - dg.y) / d) * DOG_SPEED * dir * s;
         collide(dg, 10);
-        if (d < 22) {
+        if (d < 20 && dg.cool <= 0) {
           this.hurt("Hap!");
-          dg.x -= ((p.x - dg.x) / d) * 50;
-          dg.y -= ((p.y - dg.y) / d) * 50;
+          dg.cool = DOG_COOL;
+          dg.x -= ((p.x - dg.x) / d) * 60;
+          dg.y -= ((p.y - dg.y) / d) * 60;
           collide(dg, 10);
         }
       }
