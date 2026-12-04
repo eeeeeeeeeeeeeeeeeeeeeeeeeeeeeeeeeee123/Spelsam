@@ -208,6 +208,19 @@
   // little green alien standing with its feet at (x, y)
   G.drawAlien = (ctx, x, y, s, t, o = {}) => {
     if (G.fx) G.fx.onFigure(x, y, s, o, true);
+    if (o.dead) {
+      // lying on its side, a little darker
+      ctx.save();
+      ctx.translate(x, y - 10 * s);
+      ctx.rotate((Math.PI / 2) * (o.facing || 1));
+      ctx.translate(0, 28 * s);
+      drawAlienBody(ctx, 0, 0, s, 0, { still: true, color: o.color ? G.shadeOf(o.color, 0.75) : "#4aa05a" });
+      ctx.restore();
+      return;
+    }
+    drawAlienBody(ctx, x, y, s, t, o);
+  };
+  function drawAlienBody(ctx, x, y, s, t, o) {
     const step = o.still ? 0 : Math.sin(t * 10 + (o.seed || 0)) * 3 * s;
     const body = o.flash ? "#fff" : o.color || "#6ae07a";
     ctx.fillStyle = body;
@@ -241,5 +254,5 @@
     ctx.moveTo(x + 4 * s, y - 7 * s);
     ctx.lineTo(x + 5 * s - step, y);
     ctx.stroke();
-  };
+  }
 })();

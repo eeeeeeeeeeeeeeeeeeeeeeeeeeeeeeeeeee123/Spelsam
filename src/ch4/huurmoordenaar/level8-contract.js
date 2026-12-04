@@ -84,18 +84,6 @@
     for (const a of s.agents) G.drawShades(ctx, a.x, STAGE_Y + 6, 0.62, a.dir);
     // clear markers: when he can be hit, and who you must not hit
     ctx.textAlign = "center";
-    if (s.pres.visible && !s.pres.fallen) {
-      const hy = STAGE_Y + (-22 - 52) * 0.6 - 26;
-      if (!s.pres.duck) {
-        ctx.fillStyle = "#6eff8a";
-        ctx.font = "bold 9px Segoe UI, Roboto, sans-serif";
-        ctx.fillText("▼ NU! (hoofd)", LECTERN.x, hy - 4);
-      } else {
-        ctx.fillStyle = "rgba(255,255,255,0.6)";
-        ctx.font = "bold 8px Segoe UI, Roboto, sans-serif";
-        ctx.fillText("verstopt...", LECTERN.x, STAGE_Y - 36);
-      }
-    }
     ctx.font = "bold 7px Segoe UI, Roboto, sans-serif";
     ctx.fillStyle = "#ff6060";
     for (const a of s.agents) ctx.fillText("AGENT", a.x, STAGE_Y - 50);
@@ -315,6 +303,30 @@
         ctx.fill();
       }
       ctx.restore();
+      // marker on the target: a green ring when he can be hit
+      const pr = this.pres;
+      if (pr.visible && !pr.fallen && !this.won) {
+        const hx = LECTERN.x + 1 + this.shift, hy = STAGE_Y + (-22 - 52) * 0.6;
+        const inScope = Math.hypot(hx - a.x, hy - a.y) < SCOPE_R - 6;
+        if (inScope) {
+          const zx = a.x + (hx - a.x) * ZOOM, zy = a.y - kick + (hy - a.y) * ZOOM;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, SCOPE_R, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.strokeStyle = pr.duck ? "rgba(255,255,255,0.35)" : `rgba(110,255,138,${0.6 + 0.3 * Math.sin(t * 10)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(zx, zy, 30, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.textAlign = "center";
+        ctx.font = "bold 11px Segoe UI, Roboto, sans-serif";
+        ctx.fillStyle = pr.duck ? "rgba(255,255,255,0.7)" : "#6eff8a";
+        const ty = inScope ? a.y - SCOPE_R - 8 : hy - 22;
+        ctx.fillText(pr.duck ? "verstopt achter het spreekgestoelte..." : "▼ NU! Schiet op zijn hoofd", inScope ? a.x : hx, ty);
+      }
       ctx.strokeStyle = "#111";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -354,7 +366,7 @@
         ctx.lineTo(bx - 22, H - 40);
         ctx.lineTo(bx + 22, H - 40);
         ctx.fill();
-        G.drawBanner(ctx, l.target === this.win ? "ZOEKLICHT komt naar jouw raam! ← → wisselen!" : "Zoeklicht gaat naar je oude raam... veilig", l.target === this.win ? "#ffe066" : "#9fd3ff", 150);
+        G.drawBanner(ctx, l.target === this.win ? "ZOEKLICHT! Wissel van raam (← →)" : "Veilig: zoeklicht gaat naar je oude raam", l.target === this.win ? "#ffe066" : "#9fd3ff", 150);
       }
       ctx.fillStyle = "#fff";
       ctx.font = "bold 10px Segoe UI, Roboto, sans-serif";

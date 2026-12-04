@@ -497,8 +497,14 @@
           drawDesk(ctx, a.x, ay);
           continue;
         }
+        // ducked behind the desk: never below the floor
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(a.x - 45, ay - 160, 90, 160);
+        ctx.clip();
         const hand = G.drawKid(ctx, a.x, ay + (1 - a.peek) * 34, 0.6, a.look, { adult: true, t, facing: -a.side, armAngle: -0.05, flash: a.flash > 0, angry: true, noBlood: true });
         if (a.peek > 0.8) G.drawPistol(ctx, hand.x, hand.y, a.side < 0 ? 0 : Math.PI, 0.6, "#333");
+        ctx.restore();
         drawDesk(ctx, a.x, ay);
         if (a.state === "aim" && a.peek >= 1) {
           const k = 1 - a.timer / AGENT_AIM;

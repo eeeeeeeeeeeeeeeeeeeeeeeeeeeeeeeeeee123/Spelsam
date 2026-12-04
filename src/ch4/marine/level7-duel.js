@@ -12,6 +12,8 @@
   const NADE_WARN = 1100;
   const NADE_R = 52;
   const INTRO_MS = 2600;
+  const BLINK_RANGE = 170;
+  const BLINK_CD = 5000;
   const CRATES = [
     { x: 110, y: 120, w: 50, h: 40 }, { x: 380, y: 110, w: 50, h: 40 },
     { x: 245, y: 200, w: 50, h: 50 }, { x: 90, y: 300, w: 50, h: 40 },
@@ -83,7 +85,8 @@
     intro:
       "Je bent 27. Je capsule <strong>stort neer op aarde</strong>, midden in een Amerikaanse legerbasis. Een <strong>soldaat</strong> ziet jou in je ruimtepak...<br>" +
       "Hij denkt dat jij een <strong>alien</strong> bent! <strong>Duel tussen de kratten.</strong><br>" +
-      "Lopen met <strong>pijltjes / WASD</strong>, mik met de <strong>muis</strong>, schiet je laser met <strong>klik</strong> / <strong>SPATIE</strong>. Kratten houden kogels tegen. Rode cirkel = <strong>handgranaat</strong>: wegwezen!",
+      "Lopen met <strong>WASD / pijltjes</strong>, mik met de <strong>muis</strong>, schiet je laser met <strong>klik</strong> (ingedrukt = doorvuren). Kratten houden kogels tegen. Rode cirkel = <strong>handgranaat</strong>: wegwezen!<br>" +
+      "<strong>G</strong> = <strong>teleporter</strong>: je flitst naar je muis (niet te ver). Ideaal om uit een granaat te springen of achter hem te komen. Laadt in 5 seconden weer op.",
 
     drawBackground(ctx, t) {
       drawBase(ctx, t);
@@ -102,6 +105,35 @@
       this.popups = [];
       this.over = false;
       this.won = 0;
+      this.blinkCd = 0;
+      this.ghosts = [];
+    },
+
+    // G: teleport toward the mouse
+    onGadget() {
+      if (this.over || this.won || this.blinkCd > 0 || this.m.state === "talk") return;
+      const p = this.p;
+      let dx = this.aim.x - p.x, dy = this.aim.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const len = Math.min(d, BLINK_RANGE);
+      // land on the farthest free spot along the line (never inside a crate)
+      let land = null;
+      for (let k = len; k >= 0; k -= 6) {
+        const q = { x: p.x + (dx / d) * k, y: p.y + (dy / d) * k };
+        const probe = { ...q };
+        collide(probe);
+        if (!inCrate(q.x, q.y) && Math.hypot(probe.x - q.x, probe.y - q.y) < 1) {
+          land = q;
+          break;
+        }
+      }
+      if (!land) return;
+      this.ghosts.push({ x: p.x, y: p.y, life: 400 }, { x: land.x, y: land.y, life: 300, arrive: true });
+      p.x = land.x;
+      p.y = land.y;
+      this.blinkSafe = 350; // a moment of safety right after the jump (no hit flash, no blood)
+      this.blinkCd = BLINK_CD;
+      G.fx.sparks(p.x, p.y - 10, 14, "#7affd0");
     },
 
     popup(text, x, y, color) {
@@ -122,7 +154,7 @@
 
     hurt() {
       const p = this.p;
-      if (p.invuln > 0 || this.over) return;
+      if (p.invuln > 0 || this.blinkSafe > 0 || this.over) return;
       p.hp--;
       p.invuln = INVULN_MS;
       this.flash = 300;
@@ -160,6 +192,10 @@
       p.invuln = Math.max(0, p.invuln - dt);
       m.flash = Math.max(0, m.flash - dt);
       this.popups = G.updatePopups(this.popups, dt);
+      this.blinkCd = Math.max(0, this.blinkCd - dt);
+      this.blinkSafe = Math.max(0, (this.blinkSafe || 0) - dt);
+      for (const g of this.ghosts) g.life -= dt;
+      this.ghosts = this.ghosts.filter((g) => g.life > 0);
 
       if (this.won) {
         this.won -= dt;
@@ -293,6 +329,15 @@
     render(ctx, t) {
       drawBase(ctx, t);
       const p = this.p, m = this.m;
+      G.fx.drawDecals(ctx);
+      // teleport flashes
+      for (const g of this.ghosts) {
+        ctx.strokeStyle = `rgba(122,255,208,${g.life / 400})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y - 8, 10 + (g.arrive ? (1 - g.life / 300) * 14 : (1 - g.life / 400) * 6), 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       for (const n of this.nades) {
         if (n.warn > 0) {
@@ -373,6 +418,9 @@
       ctx.font = "bold 12px Segoe UI, Roboto, sans-serif";
       ctx.textAlign = "right";
       ctx.fillText("🪖 Amerikaanse soldaat", W - 14, 30);
+      ctx.textAlign = "left";
+      ctx.fillStyle = this.blinkCd > 0 ? "rgba(255,255,255,0.5)" : "#7affd0";
+      ctx.fillText(this.blinkCd > 0 ? `G: teleporter laadt... ${Math.ceil(this.blinkCd / 1000)}s` : "G = teleporter (klaar)", 14, 50);
       G.drawPopups(ctx, this.popups);
     },
 

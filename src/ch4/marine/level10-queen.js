@@ -18,7 +18,8 @@
   const EGG_HP = 2;
   const HATCH_MS = 3200;
   const BUG_SPEED = 115;
-  const MAX_BUGS = 9;
+  const MAX_BUGS = 4;
+  const EGG_EVERY = 5200;
   const ACID_WARN = 1100;
   const ACID_R = 30;
   const PUDDLE_MS = 3200;
@@ -166,7 +167,7 @@
     intro:
       "Je bent 30. Diep in het nest wacht de <strong>Zwermkoningin</strong>, de moeder van alle aliens.<br>" +
       "Ze legt <strong>eitjes</strong> die uitkomen in snelle <strong>zwermbeestjes</strong>: schiet de eitjes kapot voor ze uitkomen! Ze spuwt ook <strong>zuur</strong> (rode cirkel = wegwezen).<br>" +
-      "Haar zwakke plekken zijn de <strong>3 eierzakken</strong>: alleen als ze <strong>oranje open</strong> gloeien kun je ze raken. Daarna ligt haar <strong>kop</strong> open. Lopen met <strong>WASD / pijltjes</strong>, mik met de <strong>muis</strong>.",
+      "Haar zwakke plekken zijn de <strong>3 eierzakken</strong>: alleen als ze <strong>oranje open</strong> gloeien kun je ze raken. Zijn alle drie de eierzakken kapot, dan is ze <strong>verslagen</strong>. Lopen met <strong>WASD / pijltjes</strong>, mik met de <strong>muis</strong>, schieten met <strong>klik</strong> (ingedrukt = doorvuren).",
 
     drawBackground(ctx, t) {
       drawHive(ctx, t);
@@ -278,8 +279,8 @@
       // eggs
       q.eggT -= dt;
       if (q.eggT <= 0) {
-        q.eggT = p2 ? 2600 : 3300;
-        const n = p2 ? 2 : 1;
+        q.eggT = EGG_EVERY + Math.random() * 1500;
+        const n = 1;
         for (let i = 0; i < n; i++) {
           const tx = 50 + Math.random() * (W - 100), ty = ARENA.y + 40 + Math.random() * 120;
           this.eggs.push({ x: QUEEN.x + (Math.random() - 0.5) * 60, y: QUEEN.y + 80, tx, ty, hp: EGG_HP, hatch: HATCH_MS, flash: 0 });
@@ -292,7 +293,7 @@
         e.hatch -= dt;
         if (e.hatch <= 0) {
           e.dead = true;
-          const n = this.bugs.length < MAX_BUGS ? 2 : 0;
+          const n = this.bugs.length < MAX_BUGS ? 1 : 0;
           for (let i = 0; i < n; i++) this.bugs.push({ x: e.x + (i ? 6 : -6), y: e.y, seed: Math.random() * 9, flash: 0 });
         }
       }
@@ -350,6 +351,7 @@
           if (b.dead || Math.hypot(b.x - bl.x, b.y - bl.y) > 11) continue;
           b.dead = true;
           bl.done = true;
+          G.fx.bleed(b.x, b.y, 4, { n: 8, alien: true, scale: 0.6 });
           break;
         }
         if (bl.done) continue;
@@ -373,7 +375,16 @@
           q.hurtFlash = 60;
           if (sc.hp <= 0) {
             const left = q.sacs.filter((x) => x.hp > 0).length;
-            this.popup(left ? `Eierzak kapot! Nog ${left}` : "Haar KOP ligt open!", sx, sy - 30, "#6ee07a");
+            this.popup(left ? `Eierzak kapot! Nog ${left}` : "De laatste eierzak!", sx, sy - 30, "#6ee07a");
+            G.fx.bleed(sx, sy + 20, 20, { n: 24, scale: 1.4, alien: true });
+            if (!left) {
+              // without her egg sacs the queen collapses
+              this.won = 3600;
+              this.bugs = [];
+              this.eggs = [];
+              this.acid = [];
+              this.popup("De Zwermkoningin is verslagen!", W / 2, 180, "#6ee07a");
+            }
           }
         });
         if (bl.done) continue;
@@ -480,8 +491,8 @@
       if (this.won) G.drawBanner(ctx, "De Zwermkoningin is verslagen!", "#6ee07a", 300);
       // boss bar
       const p2 = this.phase2();
-      const total = SAC_HP * 3 + HEAD_HP;
-      const left = q.sacs.reduce((a, sc) => a + Math.max(0, sc.hp), 0) + Math.max(0, q.headHp);
+      const total = SAC_HP * 3;
+      const left = q.sacs.reduce((a, sc) => a + Math.max(0, sc.hp), 0);
       ctx.fillStyle = "rgba(0,0,0,0.6)";
       ctx.fillRect(W / 2 - 120, 6, 240, 10);
       ctx.fillStyle = p2 ? "#ff5050" : "#ff9a40";
@@ -489,7 +500,7 @@
       ctx.fillStyle = "#fff";
       ctx.font = "bold 9px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(p2 ? "SCHIET OP HAAR KOP!" : "RAAK DE OPEN EIERZAKKEN", W / 2, 26);
+      ctx.fillText(p2 ? "DE KONINGIN STORT IN!" : `RAAK DE OPEN EIERZAKKEN (${this.q.sacs.filter((sc) => sc.hp <= 0).length}/3)`, W / 2, 26);
       ctx.fillStyle = "#ff6b6b";
       ctx.font = "16px Segoe UI, sans-serif";
       ctx.textAlign = "left";
@@ -498,7 +509,7 @@
     },
 
     hud() {
-      return this.phase2() ? `Koningin: kop ${Math.max(0, this.q.headHp)}/${HEAD_HP}` : `Eierzakken ${this.q.sacs.filter((sc) => sc.hp <= 0).length}/3`;
+      return `Eierzakken ${this.q.sacs.filter((sc) => sc.hp <= 0).length}/3`;
     },
   };
 })();

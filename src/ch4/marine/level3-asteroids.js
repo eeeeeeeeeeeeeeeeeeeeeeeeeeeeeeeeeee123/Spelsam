@@ -68,8 +68,8 @@
     title: "Level 3 — Asteroïdenveld (23 jaar)",
     intro:
       "Je bent 23 en krijgt je eigen <strong>ruimteschip</strong>. Op weg naar de basis vlieg je een <strong>asteroïdenveld</strong> in.<br>" +
-      "<strong>← →</strong> = draaien, <strong>↑</strong> = gas, <strong>↓</strong> = remmen, <strong>SPATIE</strong> / <strong>klik</strong> = schieten. Wie de rand uitvliegt komt er aan de andere kant weer in.<br>" +
-      "Grote stenen breken in kleinere. Maak <strong>3 golven</strong> schoon. Je schip kan 3 klappen hebben.",
+      "<strong>← →</strong> = draaien, <strong>↑</strong> = gas, <strong>↓</strong> = remmen, <strong>SPATIE</strong> / <strong>klik</strong> = schieten. Je schip botst terug tegen de rand van het scherm; stenen die de rand uitvliegen komen aan de andere kant terug.<br>" +
+      "Grote stenen breken in twee halve; die halve vallen in één schot uit elkaar. Maak <strong>3 golven</strong> schoon. Je schip kan 3 klappen hebben.",
 
     drawBackground(ctx, t) {
       drawSpace(ctx, t);
@@ -149,7 +149,8 @@
         const a = Math.random() * Math.PI * 2;
         this.debris.push({ x: r.x, y: r.y, vx: Math.cos(a) * 80, vy: Math.sin(a) * 80, life: 500 });
       }
-      if (r.size > 1) {
+      // big rocks break in two; the halves crumble to dust when hit
+      if (r.size > 2) {
         const base = Math.atan2(r.vy, r.vx);
         this.rocks.push(this.makeRock(r.x, r.y, r.size - 1, base + 0.7));
         this.rocks.push(this.makeRock(r.x, r.y, r.size - 1, base - 0.7));
@@ -190,7 +191,16 @@
       }
       sh.x += sh.vx * s;
       sh.y += sh.vy * s;
-      wrap(sh);
+      // the ship stays on screen: it bounces off the edges instead of wrapping (no hiding off-screen)
+      const m = SHIP_R + 6;
+      if (sh.x < m || sh.x > W - m) {
+        sh.x = G.clamp(sh.x, m, W - m);
+        sh.vx = -sh.vx * 0.5;
+      }
+      if (sh.y < m + 30 || sh.y > H - m) {
+        sh.y = G.clamp(sh.y, m + 30, H - m);
+        sh.vy = -sh.vy * 0.5;
+      }
 
       for (const r of this.rocks) {
         r.x += r.vx * s;

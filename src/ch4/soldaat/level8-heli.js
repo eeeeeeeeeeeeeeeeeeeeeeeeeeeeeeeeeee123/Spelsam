@@ -10,16 +10,16 @@
   const HELI_HP = 3;
   const FIRE_MS = 60;
   const SPIN_MS = 450; // minigun has to spin up
-  const HEAT_PER_SHOT = 3.1;
+  const HEAT_PER_SHOT = 2.7;
   const COOL = 35;
   const OVERHEAT_MS = 1500;
   const BULLET_SPEED = 1000;
-  const ENEMY_HP = 4;
-  const AIM_MS = 1150;
-  const RPG_SPEED = 265;
-  const JEEP_HP = 26;
+  const ENEMY_HP = 3;
+  const AIM_MS = 1350;
+  const RPG_SPEED = 240;
+  const JEEP_HP = 22;
   const JEEP_AT = [0.3, 0.65]; // team progress at which an armed jeep arrives
-  const JEEP_FIRE = 1100;
+  const JEEP_FIRE = 1500;
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -178,12 +178,12 @@
       const progress = 1 - (Math.max(...running.map((m) => m.x)) - LZ_X) / (W - 30 - LZ_X);
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
-        this.spawnTimer = (800 - progress * 320) + Math.random() * 450;
+        this.spawnTimer = (1050 - progress * 300) + Math.random() * 550;
         const rear = Math.max(...running.map((m) => m.x));
-        const n = Math.random() < 0.3 + progress * 0.3 ? 2 : 1;
+        const n = Math.random() < 0.15 + progress * 0.25 ? 2 : 1;
         for (let k = 0; k < n; k++) {
           const x = G.clamp(rear - 120 + Math.random() * 300, 180, W - 15);
-          this.enemies.push({ x, y: 285 + Math.random() * 70, hp: ENEMY_HP, up: 0, timer: AIM_MS * (0.8 + Math.random() * 0.4), rpg: Math.random() < 0.35, look: G.ENEMY_LOOK(), flash: 0 });
+          this.enemies.push({ x, y: 285 + Math.random() * 70, hp: ENEMY_HP, up: 0, timer: AIM_MS * (0.85 + Math.random() * 0.3), rpg: Math.random() < 0.3, look: G.ENEMY_LOOK(), flash: 0 });
         }
       }
       if (this.jeepsSent < JEEP_AT.length && progress >= JEEP_AT[this.jeepsSent]) {

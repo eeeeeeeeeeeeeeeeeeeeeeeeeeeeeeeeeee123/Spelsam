@@ -180,7 +180,7 @@
     title: "Level 8 — Mech-gevecht (28 jaar)",
     intro:
       "Je bent 28 en terug op de alienplaneet, nu in een enorme <strong>gevechtsmech</strong>. De aliens sturen hun <strong>tanks</strong> en <strong>UFO's</strong> op je af.<br>" +
-      "<strong>← →</strong> = lopen, <strong>↑</strong> = straalmotoren (springen/zweven), <strong>↓</strong> = <strong>raketten</strong>. Mik met de <strong>muis</strong> en houd <strong>klik</strong> / <strong>SPATIE</strong> ingedrukt voor je machinegeweer.<br>" +
+      "<strong>A D</strong> = lopen, <strong>W</strong> of <strong>SPATIE</strong> = straalmotoren (springen/zweven), <strong>pijltjestoetsen</strong> = <strong>raketten</strong>. Mik met de <strong>muis</strong> en houd <strong>klik</strong> ingedrukt voor je machinegeweer.<br>" +
       "Paarse bollen komen in een boog: loop weg van de rode cirkel. In golf 3 komt een <strong>reuzentank</strong> met een laserstraal: <strong>spring eroverheen</strong>!",
 
     drawBackground(ctx, t) {
@@ -239,7 +239,8 @@
       const a = Math.atan2(this.aim.y - oy, this.aim.x - ox) + (Math.random() - 0.5) * 0.05;
       this.bullets.push({ x: ox + Math.cos(a) * 50, y: oy + Math.sin(a) * 50, vx: Math.cos(a) * BULLET_SPEED, vy: Math.sin(a) * BULLET_SPEED });
     },
-    onAction() { this.doFire(); },
+    // SPACE is the jump jet here (see update); the mouse fires
+    onAction() {},
     onPointer(x, y) { this.aim = { x, y }; this.doFire(); },
     onPointerMove(x, y) { this.aim = { x, y }; },
 
@@ -288,15 +289,17 @@
         }
         return;
       }
-      if (G.held.action || G.mouseDown) this.doFire();
-      if (G.held.down) this.fireRockets();
+      // WASD (and SPACE) drive the mech, the arrow keys launch rockets, the mouse fires
+      const K = G.keys;
+      if (G.mouseDown) this.doFire();
+      if (K.ArrowUp || K.ArrowDown || K.ArrowLeft || K.ArrowRight) this.fireRockets();
 
       // walking and jump jets
-      const mx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
+      const mx = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0);
       m.moving = !!mx;
       m.x = G.clamp(m.x + mx * SPEED * s, 34, W - 34);
       m.facing = this.aim.x >= m.x ? 1 : -1;
-      m.jet = G.held.up && m.fuel > 0;
+      m.jet = !!(K.KeyW || K.Space || G.held.action) && m.fuel > 0;
       if (m.jet) {
         m.vy -= JET * s;
         m.fuel = Math.max(0, m.fuel - 45 * s);
@@ -547,7 +550,7 @@
       };
       bar(10, m.hp / MECH_HP, m.hp < 30 ? "#ff5050" : "#6ee07a", `MECH ${Math.max(0, Math.round(m.hp))}`);
       bar(24, m.fuel / FUEL_MAX, "#ffb040", "STRAALMOTOR");
-      bar(38, 1 - m.rocketT / ROCKET_MS, m.rocketReady ? "#e04040" : "#6a3a3a", m.rocketReady ? "RAKETTEN KLAAR (↓)" : "RAKETTEN...");
+      bar(38, 1 - m.rocketT / ROCKET_MS, m.rocketReady ? "#e04040" : "#6a3a3a", m.rocketReady ? "RAKETTEN KLAAR (pijltjes)" : "RAKETTEN...");
       const boss = this.enemies.find((e) => e.boss);
       if (boss) {
         ctx.fillStyle = "rgba(0,0,0,0.6)";

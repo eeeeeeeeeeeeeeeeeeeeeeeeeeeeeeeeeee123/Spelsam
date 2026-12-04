@@ -216,10 +216,10 @@
           ctx.lineTo(p.x, py - 25);
           ctx.stroke();
         }
-        G.drawKid(ctx, p.x, py + 30, 0.7, G.soldierLook(), { adult: true, t, armAngle: -1.4, flash: p.flash > 0 });
+        G.drawKid(ctx, p.x, py + 30, 0.7, G.soldierLook(), { adult: true, t, armAngle: -1.4, flash: p.flash > 0, noBlood: true });
         G.drawHelmet(ctx, p.x, py + 30, 0.7);
       } else {
-        G.drawKid(ctx, p.x, py + 10, 0.7, G.soldierLook(), { adult: true, t, pose: "crawl", flash: p.flash > 0 });
+        G.drawKid(ctx, p.x, py + 10, 0.7, G.soldierLook(), { adult: true, t, pose: "crawl", flash: p.flash > 0, noBlood: true });
       }
 
       if (!this.chute && this.alt <= PULL_MAX && this.alt > PULL_MIN) G.drawBanner(ctx, "TREK NU! (SPATIE)", "#ffd24a", 300);

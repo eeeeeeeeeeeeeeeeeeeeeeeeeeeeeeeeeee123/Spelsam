@@ -20,12 +20,13 @@
   function buildTunnel() {
     const n = Math.ceil((LENGTH + W * 2) / SEG);
     const top = [], bot = [];
-    let c = 225, gap = 230;
+    // a roomy tunnel: it narrows a little toward the reactor but stays wide
+    let c = 230, gap = 290;
     for (let i = 0; i < n; i++) {
       const k = i / n;
-      const target = 170 - k * 30;
-      gap += (target - gap) * 0.05 + (Math.random() - 0.5) * 8;
-      c += (Math.random() - 0.5) * 40;
+      const target = 250 - k * 40;
+      gap += (target - gap) * 0.05 + (Math.random() - 0.5) * 6;
+      c += (Math.random() - 0.5) * 28;
       c = G.clamp(c, 60 + gap / 2, H - 20 - gap / 2);
       top.push(c - gap / 2);
       bot.push(c + gap / 2);

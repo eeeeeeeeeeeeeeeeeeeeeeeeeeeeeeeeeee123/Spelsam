@@ -275,8 +275,22 @@
         }
       }
 
-      // scooter
+      // scooter, with its headlight lighting up the road ahead
       const p = this.player;
+      const hl = ctx.createLinearGradient(0, p.y - 20, 0, p.y - 180);
+      hl.addColorStop(0, "rgba(255,245,200,0.32)");
+      hl.addColorStop(1, "rgba(255,245,200,0)");
+      ctx.fillStyle = hl;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 6, p.y - 20);
+      ctx.lineTo(p.x - 60, p.y - 180);
+      ctx.lineTo(p.x + 60, p.y - 180);
+      ctx.lineTo(p.x + 6, p.y - 20);
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(p.x + 3, p.y + 4, 11, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.fillStyle = "#1a1a1a";

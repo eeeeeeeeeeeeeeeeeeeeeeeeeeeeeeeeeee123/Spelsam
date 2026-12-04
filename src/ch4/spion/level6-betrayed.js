@@ -6,7 +6,7 @@
   const RUN = 180;
   const CHASE = 152;
   const START_GAP = 170;
-  const JUMP_V = 460;
+  const JUMP_V = 500;
   const GRAVITY = 1350;
   const STUMBLE_MS = 550;
   const CAM_X = 200;

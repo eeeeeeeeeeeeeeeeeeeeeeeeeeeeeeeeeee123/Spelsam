@@ -34,7 +34,20 @@
         if (d > 0) {
           o.x = cx + ((o.x - cx) / d) * r;
           o.y = cy + ((o.y - cy) / d) * r;
-        } else o.y = w.y - r;
+        } else {
+          // centre ended up inside the wall: push out along the shortest way
+          const outs = [
+            { x: w.x - r, y: o.y, d: o.x - w.x },
+            { x: w.x + w.w + r, y: o.y, d: w.x + w.w - o.x },
+            { x: o.x, y: w.y - r, d: o.y - w.y },
+            { x: o.x, y: w.y + w.h + r, d: w.y + w.h - o.y },
+          ].filter((q) => q.x > ROOM.x + r && q.x < ROOM.x + ROOM.w - r && q.y > ROOM.y + r && q.y < ROOM.y + ROOM.h - r);
+          const best = outs.sort((a, b) => a.d - b.d)[0];
+          if (best) {
+            o.x = best.x;
+            o.y = best.y;
+          }
+        }
       }
     }
     o.x = G.clamp(o.x, ROOM.x + r, ROOM.x + ROOM.w - r);
@@ -69,14 +82,32 @@
   }
   const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
+  // the darkness is drawn on its own canvas (at double resolution, like the game)
   let dark = null;
   function darkCanvas() {
     if (!dark) {
       dark = document.createElement("canvas");
-      dark.width = W;
-      dark.height = H;
+      dark.width = W * 2;
+      dark.height = H * 2;
     }
     return dark;
+  }
+  // how far light travels from (x, y) in direction a before a wall stops it
+  function rayLen(x, y, a, max) {
+    const dx = Math.cos(a), dy = Math.sin(a);
+    const blocked = (d) => {
+      const px = x + dx * d, py = y + dy * d;
+      return inWall(px, py) || px < ROOM.x || px > ROOM.x + ROOM.w || py < ROOM.y || py > ROOM.y + ROOM.h;
+    };
+    for (let d = 6; d < max; d += 5) {
+      if (blocked(d)) {
+        // refine to the pixel so wall edges look straight
+        let e = d - 5;
+        while (e < d && !blocked(e + 1)) e++;
+        return e + 1;
+      }
+    }
+    return max;
   }
 
   function drawBase(ctx, t, lightsOn, fuses) {
@@ -144,6 +175,7 @@
       this.fuses = FUSES.map(() => ({ done: false, prog: 0 }));
       this.lightsOn = false;
       this.aliens = [];
+      this.corpses = [];
       this.spawnTimer = 2500;
       this.field = null;
       this.fieldT = 0;
@@ -169,7 +201,9 @@
       const p = this.p;
       const d = Math.hypot(o.x - p.x, o.y - p.y);
       if (d < 40) return true;
-      return d < CONE_LEN && Math.abs(angDiff(Math.atan2(o.y - p.y, o.x - p.x), this.lightAngle())) < CONE;
+      const a = Math.atan2(o.y - (p.y - 8), o.x - p.x);
+      // walls cast shadows: the beam has to reach the alien
+      return d < CONE_LEN && Math.abs(angDiff(a, this.lightAngle())) < CONE && rayLen(p.x, p.y - 8, a, CONE_LEN) >= d - 6;
     },
 
     doFire() {
@@ -318,6 +352,8 @@
           a.flash = 90;
           if (a.hp <= 0) {
             a.dead = true;
+            this.corpses.push({ x: a.x, y: a.y + 6, facing: b.vx > 0 ? 1 : -1 });
+            G.fx.bleed(a.x, a.y + 6, 14, { n: 14, alien: true, dir: Math.atan2(b.vy, b.vx) });
             this.popup("Splat!", a.x, a.y - 30, "#6ae07a");
           }
           break;
@@ -330,6 +366,8 @@
     render(ctx, t) {
       drawBase(ctx, t, this.lightsOn, this.fuses);
       const p = this.p;
+      G.fx.drawDecals(ctx);
+      for (const c of this.corpses) G.drawAlien(ctx, c.x, c.y, 0.5, t, { dead: true, facing: c.facing });
       for (const a of this.aliens) G.drawAlien(ctx, a.x, a.y + 6, 0.5, t, { flash: a.flash > 0, seed: a.seed });
       ctx.fillStyle = "#b0ffd8";
       for (const b of this.bolts) {
@@ -348,21 +386,33 @@
       if (!this.lightsOn) {
         const dc = darkCanvas();
         const d = dc.getContext("2d");
+        d.setTransform(2, 0, 0, 2, 0, 0);
         d.globalCompositeOperation = "source-over";
         d.clearRect(0, 0, W, H);
         d.fillStyle = "rgba(0,0,6,0.94)";
         d.fillRect(0, 0, W, H);
         d.globalCompositeOperation = "destination-out";
-        const g = d.createRadialGradient(p.x, p.y, 10, p.x, p.y, CONE_LEN);
+        // the beam, cut off by the walls (a fan of rays), with a soft outer edge
+        const ox = p.x, oy = p.y - 8;
+        const g = d.createRadialGradient(ox, oy, 10, ox, oy, CONE_LEN);
         g.addColorStop(0, "rgba(0,0,0,1)");
-        g.addColorStop(0.7, "rgba(0,0,0,0.85)");
+        g.addColorStop(0.65, "rgba(0,0,0,0.85)");
         g.addColorStop(1, "rgba(0,0,0,0)");
-        d.fillStyle = g;
-        d.beginPath();
-        d.moveTo(p.x, p.y - 8);
-        d.arc(p.x, p.y - 8, CONE_LEN, la - CONE, la + CONE);
-        d.closePath();
-        d.fill();
+        for (const [spread, alpha] of [[CONE + 0.12, 0.45], [CONE, 1]]) {
+          d.globalAlpha = alpha;
+          d.fillStyle = g;
+          d.beginPath();
+          d.moveTo(ox, oy);
+          const steps = 64;
+          for (let i = 0; i <= steps; i++) {
+            const a = la - spread + (2 * spread * i) / steps;
+            const len = rayLen(ox, oy, a, CONE_LEN);
+            d.lineTo(ox + Math.cos(a) * len, oy + Math.sin(a) * len);
+          }
+          d.closePath();
+          d.fill();
+        }
+        d.globalAlpha = 1;
         const g2 = d.createRadialGradient(p.x, p.y, 5, p.x, p.y, 44);
         g2.addColorStop(0, "rgba(0,0,0,0.9)");
         g2.addColorStop(1, "rgba(0,0,0,0)");
@@ -377,7 +427,7 @@
           d.arc(f.x, f.y, 16, 0, Math.PI * 2);
           d.fill();
         }
-        ctx.drawImage(dc, 0, 0);
+        ctx.drawImage(dc, 0, 0, W, H);
         // glowing eyes in the dark
         for (const a of this.aliens) {
           if (a.lit) continue;

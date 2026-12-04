@@ -141,6 +141,7 @@
           if (this.looksAt(g, this.target, VIEW_LEN + 20)) {
             this.alarm = ALARM_MS;
             this.alarmBy = g;
+            this.grace = 1000; // he first shouts into his radio
             this.popup("ALARM! Het lijk is gevonden!", W / 2, 150, "#ff4040");
             G.fx.shake(4, 300);
           }
@@ -154,7 +155,8 @@
           return;
         }
         // the guards come after you (the door guard stays at his post)
-        for (const g of [this.enforcer, ...this.guards.filter((q) => !q.post)]) {
+        this.grace = Math.max(0, (this.grace || 0) - dt);
+        for (const g of this.grace > 0 ? [] : [this.enforcer, ...this.guards.filter((q) => !q.post)]) {
           const d = dist(g, p) || 1;
           g.angle = Math.atan2(p.y - g.y, p.x - g.x);
           const nx = g.x + ((p.x - g.x) / d) * CHASE_SPEED * s, ny = g.y + ((p.y - g.y) / d) * CHASE_SPEED * s;

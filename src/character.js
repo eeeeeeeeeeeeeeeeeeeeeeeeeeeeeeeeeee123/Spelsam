@@ -274,11 +274,16 @@
     const pants = look.pants || "#34497a";
     if (G.fx) G.fx.onFigure(x, y, s, o, false);
 
-    // soft contact shadow
+    // shadow: a dark contact patch under the feet and a softer cast shadow
+    // falling away from the light (top left)
     if (pose !== "crawl" && pose !== "down" && !o.noShadow) {
-      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.fillStyle = "rgba(0,0,0,0.13)";
       ctx.beginPath();
-      ctx.ellipse(x, y, 13 * s, 3.5 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 7 * s, y + 1 * s, 19 * s, 5 * s, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.26)";
+      ctx.beginPath();
+      ctx.ellipse(x + 1 * s, y, 11 * s, 3.2 * s, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
