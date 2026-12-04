@@ -839,6 +839,7 @@
   };
 
   sx.renderCombat = (ctx, L, t, o = {}) => {
+    G.fx.drawDecals(ctx);
     for (const c of L.corpses) sx.drawCorpse(ctx, c, t);
     const list = [...L.enemies.filter((e) => !e.flyer)];
     list.sort((a, b) => a.y - b.y);

@@ -2,7 +2,7 @@
   const { W, H } = G;
   const ZOOM = 2.4;
   const SCOPE_R = 85;
-  const OFFICERS = 5;
+  const OFFICERS = 4;
   const SOLDIERS = 5;
   const CIVILIANS = 6;
   const AMMO = 12;
@@ -57,8 +57,8 @@
   G.CAREER_LEVELS.soldaat[6] = {
     title: "Level 6 — Sluipschutter (26 jaar)",
     intro:
-      "Vanaf een heuvel kijk je door je <strong>scoop</strong> op een vijandelijk dorp. Schakel de <strong>5 officieren</strong> uit (rode baret).<br>" +
-      "Beweeg de scoop met de <strong>muis</strong>, schiet met <strong>klik</strong> / <strong>SPATIE</strong>. Let op de <strong>wind</strong>: mik een stukje tegen de wind in.<br>" +
+      "Vanaf een heuvel kijk je door je <strong>scoop</strong> op een vijandelijk dorp. Schakel de <strong>4 officieren</strong> uit: <strong>rode baret, zwart uniform met gouden schouders</strong>. Soldaten dragen een helm en geweer, burgers vrolijke kleren.<br>" +
+      "Beweeg de scoop met de <strong>muis</strong>, schiet met <strong>klik</strong> / <strong>SPATIE</strong>. De <strong>wind</strong> blaast je kogel opzij: de <strong>rode stip</strong> in je scoop laat zien waar hij landt. Zet het doel op de rode stip.<br>" +
       "Je hebt <strong>12 kogels</strong>. Mis je, dan rennen ze weg. <strong>Burgers raken = missie mislukt</strong> (2 keer).",
 
     drawBackground(ctx) {
@@ -91,7 +91,10 @@
           pause: Math.random() * 2000,
           panic: 0,
           dead: false,
-          look: kind === "civ" ? G.randomLook({ shirt: G.pick(CIV_SHIRTS) }) : G.ENEMY_LOOK(),
+          look: kind === "civ" ? G.randomLook({ shirt: G.pick(CIV_SHIRTS), pants: G.pick(["#3a5a9a", "#6a4a3a", "#2a2a2a", "#8a8a8a"]) })
+            : kind === "officer" ? { ...G.ENEMY_LOOK(), shirt: "#1e2024", pants: "#16181a" }
+            : G.ENEMY_LOOK(),
+          bag: kind === "civ" && Math.random() < 0.5,
         });
       };
       for (let i = 0; i < OFFICERS; i++) add("officer");
@@ -143,6 +146,7 @@
       }
       hit.dead = true;
       const l = LANES[hit.lane];
+      G.fx.bleed(hit.x, l.y, 0, { n: 0, scale: l.s * 1.6 });
       if (hit.kind === "civ") {
         this.strikes++;
         this.popup("BURGER!", hit.x, l.y - 50, "#ff4040");
@@ -213,16 +217,34 @@
     },
 
     drawPeople(ctx, t) {
+      G.fx.drawDecals(ctx);
       const sorted = this.people.slice().sort((a, b) => a.lane - b.lane);
       for (const p of sorted) {
         const l = LANES[p.lane];
-        G.drawKid(ctx, p.x, l.y, l.s, p.look, { adult: true, t, facing: p.dir, pose: p.dead ? "down" : p.pause > 0 && !p.panic ? "stand" : "walk", crying: p.panic > 0 && p.kind === "civ" });
-        if (p.kind === "officer" && !p.dead) {
-          ctx.fillStyle = "#c02020";
+        const u = l.s;
+        const hand = G.drawKid(ctx, p.x, l.y, u, p.look, {
+          adult: true, t, facing: p.dir, pose: p.dead ? "down" : p.pause > 0 && !p.panic ? "stand" : "walk", crying: p.panic > 0 && p.kind === "civ",
+          armAngle: p.kind === "soldier" ? -0.9 : p.kind === "civ" && p.bag ? 0.2 : undefined,
+        });
+        if (p.dead) continue;
+        if (p.kind === "officer") {
+          // big red beret and gold shoulder boards
+          const h = G.headOf(p.x, l.y, u, p.dir, true);
+          ctx.fillStyle = "#e01818";
           ctx.beginPath();
-          ctx.ellipse(p.x + p.dir * 2 * l.s, l.y - 84 * l.s, 15 * l.s, 6 * l.s, 0, 0, Math.PI * 2);
+          ctx.ellipse(h.x - p.dir * 3 * u, h.y - 13 * h.u, 19 * h.u, 8 * h.u, p.dir * -0.25, 0, Math.PI * 2);
           ctx.fill();
-        } else if (p.kind === "soldier" && !p.dead) G.drawHelmet(ctx, p.x, l.y, l.s, p.dir, true, "#6a5a3a");
+          ctx.fillStyle = "#ffd040";
+          ctx.fillRect(p.x - 13 * u, l.y - 60 * u, 9 * u, 4 * u);
+          ctx.fillRect(p.x + 4 * u, l.y - 60 * u, 9 * u, 4 * u);
+          ctx.fillRect(p.x - 2 * u, l.y - 50 * u, 4 * u, 4 * u);
+        } else if (p.kind === "soldier") {
+          G.drawHelmet(ctx, p.x, l.y, u, p.dir, true, "#6a5a3a");
+          G.drawRifle(ctx, hand, p.dir > 0 ? -1.2 : Math.PI + 1.2, p.dir, u);
+        } else if (p.bag) {
+          ctx.fillStyle = "#c8a060";
+          ctx.fillRect(hand.x - 6 * u, hand.y, 12 * u, 12 * u);
+        }
       }
     },
 
@@ -268,6 +290,14 @@
         ctx.fillStyle = "#111";
         ctx.fill();
       }
+      // where the bullet will land with this wind
+      ctx.fillStyle = "#ff2020";
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(a.x + this.wind * DRIFT * ZOOM, a.y, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.strokeStyle = "#222";
       ctx.lineWidth = 6;
       ctx.beginPath();
@@ -290,7 +320,7 @@
         ctx.fillStyle = "rgba(255,255,255,0.7)";
         ctx.font = "11px Segoe UI, Roboto, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`mik ${Math.abs(this.wind)} stip${Math.abs(this.wind) > 1 ? "pen" : ""} naar ${this.wind > 0 ? "links" : "rechts"}`, a.x, a.y + SCOPE_R + 16);
+        ctx.fillText(`wind waait je kogel ${Math.abs(this.wind)} stip${Math.abs(this.wind) > 1 ? "pen" : ""} naar ${this.wind > 0 ? "rechts" : "links"}: doel op de rode stip`, a.x, a.y + SCOPE_R + 16);
       }
       G.drawPopups(ctx, this.popups);
     },

@@ -160,7 +160,7 @@
           return;
         }
       }
-      if (G.held.action) this.doFire();
+      if (G.held.action || G.mouseDown) this.doFire();
 
       // thrusters
       p.tx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);

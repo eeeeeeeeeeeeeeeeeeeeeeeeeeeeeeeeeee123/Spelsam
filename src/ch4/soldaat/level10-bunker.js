@@ -205,7 +205,7 @@
         }
         return;
       }
-      if (G.held.action) this.doFire();
+      if (G.held.action || G.mouseDown) this.doFire();
 
       const mx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
       const my = (G.held.down ? 1 : 0) - (G.held.up ? 1 : 0);
@@ -292,7 +292,11 @@
           b.done = true;
           g.hp--;
           g.flash = 90;
-          if (g.hp <= 0) g.dead = true;
+          if (g.hp <= 0) {
+            g.dead = true;
+            // the body stays lying the way it fell
+            g.deadFacing = this.p.x >= g.x ? 1 : -1;
+          }
           break;
         }
         if (b.done) continue;
@@ -379,11 +383,16 @@
         }
       }
 
+      G.fx.drawDecals(ctx);
       for (const g of this.guards) {
+        if (g.dead) {
+          G.drawKid(ctx, g.x, g.y + 14, 0.5, g.look, { adult: true, t: 0, facing: g.deadFacing || 1, pose: "down" });
+          continue;
+        }
         const facing = p.x >= g.x ? 1 : -1;
         const ang = Math.atan2(p.y - g.y, p.x - g.x);
-        const hand = G.drawKid(ctx, g.x, g.y + 14, 0.5, g.look, { adult: true, t, facing, pose: g.dead ? "down" : "stand", flash: g.flash > 0, dizzy: g.dead, angry: !g.dead, armAngle: G.clamp(facing === 1 ? ang : Math.PI - ang, -1.4, 1) });
-        if (!g.dead) {
+        const hand = G.drawKid(ctx, g.x, g.y + 14, 0.5, g.look, { adult: true, t, facing, pose: "stand", flash: g.flash > 0, angry: true, armAngle: G.clamp(facing === 1 ? ang : Math.PI - ang, -1.4, 1) });
+        {
           G.drawRifle(ctx, hand, ang, facing, 0.5);
           if (g.timer < 600 && this.sight(g, p)) {
             ctx.strokeStyle = "rgba(255,40,40,0.5)";

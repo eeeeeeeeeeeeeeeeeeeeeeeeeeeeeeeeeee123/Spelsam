@@ -4,11 +4,12 @@
   const RUN = 180;
   const CRAWL = 70;
   const MUD = 0.45;
-  const JUMP_V = 430;
-  const GRAVITY = 1300;
+  const JUMP_V = 540;
+  const GRAVITY = 1750;
+  const BUFFER_MS = 160;
   const CLIMB_MS = 650;
   const STUMBLE_MS = 800;
-  const TIME_MS = 45000;
+  const TIME_MS = 35000;
   const CAM_X = 140;
   // the obstacle course, left to right
   const COURSE = [
@@ -30,6 +31,29 @@
   const SHOUTS = ["Sneller, rekruut!", "Mijn oma loopt harder!", "Doorlopen! DOORLOPEN!", "Dit is geen wandeling!", "Benen bewegen, soldaat!"];
   const STUMBLE_SHOUTS = ["Opstaan! NU!", "Ben je aan het slapen?!", "Twintig push-ups straks!"];
   const SARGE = { ...G.SKINS.zwart, hair: "kort", hairColor: "#1a1212", eyes: G.EYES.bruin, gender: "jongen", shirt: "#4a5a2a", pants: "#3a3a28" };
+
+  // drill sergeant's campaign hat: wide flat brim, pinched crown
+  function drawSargeHat(ctx, x, y, s) {
+    const h = G.headOf(x, y, s, 1, true);
+    const u = h.u, by = h.y - 11 * u;
+    ctx.fillStyle = "#6a5228";
+    ctx.beginPath();
+    ctx.ellipse(h.x, by, 25 * u, 5.5 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#7a6030";
+    ctx.beginPath();
+    ctx.moveTo(h.x - 13 * u, by - 1 * u);
+    ctx.lineTo(h.x - 9 * u, by - 17 * u);
+    ctx.lineTo(h.x - 2 * u, by - 13 * u);
+    ctx.lineTo(h.x, by - 18 * u);
+    ctx.lineTo(h.x + 2 * u, by - 13 * u);
+    ctx.lineTo(h.x + 9 * u, by - 17 * u);
+    ctx.lineTo(h.x + 13 * u, by - 1 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#3a2a14";
+    ctx.fillRect(h.x - 13 * u, by - 4 * u, 26 * u, 3 * u);
+  }
 
   function drawCourse(ctx, cam, t) {
     const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -109,8 +133,8 @@
     title: "Level 2 — Bootcamp (22 jaar)",
     intro:
       "Welkom in het leger, rekruut! De drill sergeant jaagt je over de <strong>stormbaan</strong>.<br>" +
-      "<strong>→</strong> rennen, <strong>↑</strong> springen over hekjes, <strong>↓</strong> kruipen onder prikkeldraad, <strong>↑</strong> vasthouden tegen een muur = klimmen. Modder maakt je traag.<br>" +
-      "Haal de finish binnen <strong>45 seconden</strong>!",
+      "<strong>→</strong> rennen, <strong>SPATIE</strong> of <strong>↑</strong> springen over hekjes, <strong>↓</strong> kruipen onder prikkeldraad, tegen een muur <strong>SPATIE/↑</strong> = klimmen. Modder maakt je traag.<br>" +
+      "Haal de finish binnen <strong>35 seconden</strong>!",
 
     drawBackground(ctx, t) {
       drawCourse(ctx, 0, t);
@@ -120,7 +144,7 @@
 
     start(api) {
       this.api = api;
-      this.p = { x: 60, y: 0, vy: 0, crawl: false, climb: 0, stumble: 0, climbWall: null };
+      this.p = { x: 60, y: 0, vy: 0, crawl: false, climb: 0, stumble: 0, climbWall: null, buffer: 0 };
       this.course = COURSE;
       this.time = TIME_MS;
       this.shout = { text: "Lopen, rekruut!", life: 2000 };
@@ -135,7 +159,17 @@
 
     stumble() {
       this.p.stumble = STUMBLE_MS;
+      this.p.vy = 0;
+      this.p.y = 0;
       this.say(G.pick(STUMBLE_SHOUTS));
+    },
+
+    // jump (or climb) with SPACE or the up arrow; a press just before landing still counts
+    onAction() {
+      this.p.buffer = BUFFER_MS;
+    },
+    onDirection(dx, dy, repeat) {
+      if (dy < 0 && !repeat) this.p.buffer = BUFFER_MS;
     },
 
     update(dt) {
@@ -174,8 +208,11 @@
       const inMud = COURSE.some((o) => o.type === "mud" && p.x > o.x && p.x < o.x + o.w);
       if (inMud && grounded) speed *= MUD;
 
-      if (G.held.up && grounded && !p.crawl) {
-        const wall = COURSE.find((o) => o.type === "wall" && o.x - p.x >= 0 && o.x - p.x < 26);
+      p.buffer = Math.max(0, p.buffer - dt);
+      const wantJump = p.buffer > 0 || (G.held.up && grounded);
+      if (wantJump && grounded && !p.crawl) {
+        p.buffer = 0;
+        const wall = COURSE.find((o) => o.type === "wall" && o.x - p.x >= -12 && o.x - p.x < 34);
         if (wall) {
           p.climb = CLIMB_MS;
           p.climbWall = wall;
@@ -183,20 +220,25 @@
         }
         p.vy = -JUMP_V;
       }
-      p.vy += GRAVITY * s;
+      // holding the jump key makes the jump a little higher
+      p.vy += GRAVITY * (p.vy < 0 && (G.held.up || G.held.action) ? 0.8 : 1.15) * s;
       p.y = Math.min(0, p.y + p.vy * s);
       if (p.y >= 0) p.vy = 0;
 
       const nx = Math.max(20, p.x + speed * s);
+      // a hurdle trips you when your feet are lower than the bar while you are over it
       for (const o of COURSE) {
-        // crossing the front edge of an obstacle
-        const edge = o.type === "hurdle" ? o.x - 8 : o.type === "wire" ? o.x : o.type === "wall" ? o.x - 10 : null;
-        if (edge === null || !(p.x <= edge && nx > edge)) continue;
-        if (o.type === "hurdle" && -p.y < 36) {
-          p.x = edge - 4;
+        if (o.type !== "hurdle") continue;
+        if (nx + 4 > o.x && nx - 4 < o.x + 26 && -p.y < 26) {
+          p.x = o.x - 16;
           this.stumble();
           return;
         }
+      }
+      for (const o of COURSE) {
+        // crossing the front edge of an obstacle
+        const edge = o.type === "wire" ? o.x : o.type === "wall" ? o.x - 10 : null;
+        if (edge === null || !(p.x <= edge && nx > edge)) continue;
         if (o.type === "wire" && !p.crawl) {
           p.x = edge - 14;
           this.stumble();
@@ -224,11 +266,7 @@
       // drill sergeant chasing behind
       const sgX = Math.max(30, sx - 110);
       G.drawKid(ctx, sgX, GROUND, 0.95, SARGE, { adult: true, t, pose: "walk", angry: true, armAngle: -1.2 });
-      ctx.fillStyle = "#7a5a2a";
-      ctx.beginPath();
-      ctx.ellipse(sgX + 2, GROUND - 92, 20, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(sgX - 8, GROUND - 104, 20, 12);
+      drawSargeHat(ctx, sgX, GROUND, 0.95);
       if (this.shout.life > 0) G.drawBubble(ctx, sgX + 10, GROUND - 120, this.shout.text);
 
       let wy = GROUND + p.y;
@@ -239,8 +277,20 @@
         G.drawHelmet(ctx, wx - 6 + k * 30, GROUND - Math.sin(k * Math.PI) * 90, 0.9);
       } else if (p.crawl) {
         G.drawKid(ctx, sx, wy, 0.9, G.soldierLook(), { adult: true, t: G.held.right ? t : 0, pose: "crawl" });
+      } else if (p.y < 0) {
+        // in the air: legs spread in a leap, slight forward lean
+        ctx.fillStyle = "rgba(0,0,0,0.2)";
+        ctx.beginPath();
+        ctx.ellipse(sx, GROUND, 12 * (1 + p.y / 200), 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(sx, wy);
+        ctx.rotate(0.12);
+        G.drawKid(ctx, 0, 0, 0.9, G.soldierLook(), { adult: true, t: 0.1, pose: "walk", armAngle: -0.9, noShadow: true });
+        G.drawHelmet(ctx, 0, 0, 0.9);
+        ctx.restore();
       } else {
-        G.drawKid(ctx, sx, wy, 0.9, G.soldierLook(), { adult: true, t, pose: G.held.right && p.y >= 0 ? "walk" : "stand", dizzy: p.stumble > 0 });
+        G.drawKid(ctx, sx, wy, 0.9, G.soldierLook(), { adult: true, t, pose: G.held.right ? "walk" : "stand", dizzy: p.stumble > 0 });
         G.drawHelmet(ctx, sx, wy, 0.9);
       }
 

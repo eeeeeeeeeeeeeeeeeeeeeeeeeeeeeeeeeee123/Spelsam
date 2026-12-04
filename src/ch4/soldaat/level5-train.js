@@ -3,7 +3,7 @@
   const ROOF = 300; // feet on the wagon roofs
   const WAGON_W = 220;
   const GAP = 34;
-  const WAGONS = 8;
+  const WAGONS = 5;
   const LOCO_X = WAGONS * (WAGON_W + GAP);
   const LOCO_W = 210;
   const WORLD_W = LOCO_X + LOCO_W;
@@ -12,10 +12,13 @@
   const GRAVITY = 1400;
   const HP = 5;
   const INVULN_MS = 1000;
-  const BRIDGE_MS = 100000;
+  const BRIDGE_MS = 75000;
+  const STOP_MS = 4200; // the emergency stop at the end
   const FIRE_MS = 200;
   const BULLET_SPEED = 720;
   const TRAIN_SPEED = 420; // how fast the scenery (and tunnels) rush past
+  const STOP_DIST = (TRAIN_SPEED * STOP_MS) / 2000;
+  const CAM_END = WORLD_W - W + 230;
   const TUNNEL_EVERY = [6000, 9000];
   const TUNNEL_LEN = 360;
   const TUNNEL_WARN = 1500;
@@ -110,8 +113,8 @@
     title: "Level 5 — Gekaapte trein (25 jaar)",
     intro:
       "Kapers hebben een trein met een geheim wapen gestolen. Jij springt op de achterste wagon.<br>" +
-      "<strong>← →</strong> lopen, <strong>↑</strong> springen over de gaten, <strong>↓</strong> bukken voor <strong>tunnels</strong> en kogels. Mik met de <strong>muis</strong>, schiet met <strong>klik</strong> / <strong>SPATIE</strong>.<br>" +
-      "Versla de <strong>kaper-leider</strong> op de locomotief voordat de trein de kapotte <strong>brug</strong> bereikt!",
+      "<strong>← →</strong> lopen, <strong>SPATIE</strong> (of ↑) springen over de gaten, <strong>↓</strong> bukken voor <strong>tunnels</strong>, <strong>lage bruggen</strong> en kogels. Mik met de <strong>muis</strong>, schiet met <strong>klik</strong> (ingedrukt = doorvuren).<br>" +
+      "Kapers die niet op tijd bukken worden door een tunnel van de trein geslagen! Versla de <strong>kaper-leider</strong> op de locomotief voordat de trein de kapotte <strong>brug</strong> bereikt!",
 
     drawBackground(ctx, t) {
       drawScenery(ctx, 0);
@@ -139,6 +142,9 @@
       this.popups = [];
       this.over = false;
       this.won = 0;
+      this.jumpBuf = 0;
+      this.speed = TRAIN_SPEED;
+      G.fx.flat = true;
     },
 
     popup(text, x, y, color) {
@@ -158,7 +164,9 @@
       this.bullets.push({ x: g.x, y: g.y, vx: ((ax - g.x) / d) * BULLET_SPEED, vy: ((ay - g.y) / d) * BULLET_SPEED });
     },
 
-    onAction() { this.doFire(); },
+    // SPACE (and ↑) jump; the mouse shoots
+    onAction() { this.jumpBuf = 150; },
+    onDirection(dx, dy, repeat) { if (dy < 0 && !repeat) this.jumpBuf = 150; },
     onPointer(x, y) { this.aim = { x, y }; this.doFire(); },
     onPointerMove(x, y) { this.aim = { x, y }; },
 
@@ -199,11 +207,34 @@
       this.flash = Math.max(0, this.flash - dt);
       p.invuln = Math.max(0, p.invuln - dt);
       this.popups = G.updatePopups(this.popups, dt);
-      this.scroll += TRAIN_SPEED * s;
-      if (G.held.action) this.doFire();
+      this.scroll += this.speed * s;
+      if (G.mouseDown) this.doFire();
+      G.fx.setCamera(this.cam, 0);
 
       if (this.won) {
+        // emergency brake: the train screeches to a halt just before the broken bridge
         this.won -= dt;
+        const k = Math.min(1, (STOP_MS + 2200 - this.won) / STOP_MS);
+        this.speed = TRAIN_SPEED * (1 - k);
+        this.gapX -= this.speed * s;
+        // the camera pans to the front of the locomotive (the ground moves along)
+        const nc = Math.min(CAM_END, this.cam + 220 * s);
+        this.gapX -= nc - this.cam;
+        this.scroll += nc - this.cam;
+        this.cam = nc;
+        if (this.speed > 20) {
+          if (Math.random() < 0.6) {
+            const wx = G.pick([30, 100, 170, ...Array.from({ length: WAGONS }, (_, i) => wagonX(i) + G.pick([24, WAGON_W - 24]))]);
+            const lx = (wx < 200 ? LOCO_X + wx : wx) - this.cam;
+            if (lx > -10 && lx < W + 10) G.fx.sparks(lx, ROOF + 94, 6, "#ffcf5a");
+          }
+          G.fx.shake(1.5, 80);
+        } else if (!this.stopped) {
+          this.stopped = true;
+          G.fx.shake(6, 400);
+          this.popup("Net op tijd gestopt!", W / 2, 150, "#6ee07a");
+        }
+        for (const e of this.enemies) this.updateBody(e, dt);
         if (this.won <= 0) {
           this.over = true;
           this.api.complete();
@@ -226,7 +257,11 @@
       if (mx) p.facing = mx;
       const maxX = this.leader && this.leader.hp > 0 ? this.leader.x - 40 : WORLD_W - 20;
       p.x = G.clamp(p.x, 20, maxX);
-      if (G.held.up && grounded && !p.duck) p.vy = -JUMP_V;
+      this.jumpBuf = Math.max(0, this.jumpBuf - dt);
+      if ((this.jumpBuf > 0 || G.held.up) && grounded && !p.duck) {
+        p.vy = -JUMP_V;
+        this.jumpBuf = 0;
+      }
       p.vy += GRAVITY * s;
       p.y = Math.min(0, p.y + p.vy * s);
       if (p.y >= 0) p.vy = 0;
@@ -253,16 +288,36 @@
       if (!this.tunnel) {
         this.tunnelTimer -= dt;
         if (this.tunnelTimer <= 0) {
-          this.tunnel = { sx: W + TRAIN_SPEED * (TUNNEL_WARN / 1000), warn: TUNNEL_WARN };
+          // a long tunnel or a short low bridge
+          const bridge = Math.random() < 0.45;
+          this.tunnel = { sx: W + TRAIN_SPEED * (TUNNEL_WARN / 1000), warn: TUNNEL_WARN, bridge, len: bridge ? 90 : TUNNEL_LEN };
           this.tunnelTimer = TUNNEL_EVERY[0] + Math.random() * (TUNNEL_EVERY[1] - TUNNEL_EVERY[0]);
+          // some kidnappers duck in time, others don't
+          for (const e of this.enemies) e.willDuck = Math.random() < 0.45;
         }
       } else {
         const tn = this.tunnel;
         tn.sx -= TRAIN_SPEED * s;
         tn.warn -= dt;
         const px = p.x - this.cam;
-        if (px > tn.sx && px < tn.sx + TUNNEL_LEN && !p.duck) this.hurt("TUNNEL! Bukken!");
-        if (tn.sx + TUNNEL_LEN < -20) this.tunnel = null;
+        if (px > tn.sx && px < tn.sx + tn.len && !p.duck) this.hurt(tn.bridge ? "BRUG! Bukken!" : "TUNNEL! Bukken!");
+        for (const e of this.enemies) {
+          if (e.dead) continue;
+          const ex = e.x - this.cam;
+          e.ducking = e.willDuck && ex > tn.sx - 140 && ex < tn.sx + tn.len + 20;
+          if (ex > tn.sx && ex < tn.sx + tn.len && !e.ducking && e.up > 0.6) {
+            // smashed off the roof
+            e.dead = true;
+            e.swept = { vx: -TRAIN_SPEED * 0.7, vy: -120, y: 0, rot: 0 };
+            G.fx.bleed(ex, ROOF, 50, { n: 26, scale: 1.2, dir: Math.PI });
+            G.fx.shake(3, 160);
+            this.popup("Van de trein geslagen!", ex, ROOF - 90, "#ffd24a");
+          }
+        }
+        if (tn.sx + tn.len < -20) {
+          this.tunnel = null;
+          for (const e of this.enemies) e.ducking = false;
+        }
         if (this.over) return;
       }
 
@@ -270,10 +325,14 @@
       for (const e of this.enemies) {
         e.flash = Math.max(0, e.flash - dt);
         if (e.dead) {
-          e.timer -= dt;
+          this.updateBody(e, dt);
           continue;
         }
         e.timer -= dt;
+        if (e.ducking) {
+          e.up = Math.max(0.25, e.up - dt / 200);
+          continue;
+        } else if (e.state !== "emerge" && e.up < 1) e.up = Math.min(1, e.up + dt / 300);
         if (e.state === "emerge") {
           if (e.timer <= 0) {
             e.up = Math.min(1, e.up + dt / 300);
@@ -282,19 +341,23 @@
               e.timer = ENEMY_AIM;
             }
           }
-        } else if (e.state === "aim" && e.timer <= 0) {
+        } else if (e.state === "aim" && e.timer <= 0 && e.up >= 1) {
           const dir = p.x < e.x ? -1 : 1;
           this.enemyShots.push({ x: e.x + dir * 20, y: ROOF - CHEST, vx: dir * ENEMY_SHOT });
           e.state = "aim";
           e.timer = ENEMY_AIM + Math.random() * 600;
         }
       }
-      this.enemies = this.enemies.filter((e) => !e.dead || e.timer > 0);
+      this.enemies = this.enemies.filter((e) => !e.gone);
 
       // leader with a minigun: aims, sweeps, reloads
       const L = this.leader;
       if (L && L.hp > 0) {
         L.flash = Math.max(0, L.flash - dt);
+        // the leader ducks for tunnels and bridges
+        const tn = this.tunnel, lx = L.x - this.cam;
+        L.duck = !!tn && lx > tn.sx - 160 && lx < tn.sx + tn.len + 20;
+        if (L.duck) L.timer = Math.max(L.timer, 600);
         L.timer -= dt;
         if (L.state === "aim" && L.timer <= 0) {
           L.state = "sweep";
@@ -338,51 +401,95 @@
         }
         for (const e of this.enemies) {
           if (e.dead || e.up < 0.6) continue;
-          if (Math.abs(b.x - e.x) < 12 && b.y > ROOF - 70 && b.y < ROOF) {
+          if (Math.abs(b.x - e.x) < 12 && b.y > ROOF - 70 * e.up && b.y < ROOF) {
             b.done = true;
             e.hp--;
             e.flash = 100;
+            G.fx.bleed(e.x - this.cam, ROOF, 40, { n: 12, scale: 0.9, dir: Math.atan2(b.vy, b.vx) });
             if (e.hp <= 0) {
               e.dead = true;
-              e.timer = 600;
+              e.fall = 0;
+              e.fallDir = b.vx > 0 ? 1 : -1;
               this.popup("RAAK", e.x - this.cam, ROOF - 80, "#6ee07a");
             }
             break;
           }
         }
-        if (!b.done && L && L.hp > 0 && Math.abs(b.x - L.x) < 16 && b.y > ROOF - 90 && b.y < ROOF) {
+        if (!b.done && L && L.hp > 0 && !L.duck && Math.abs(b.x - L.x) < 16 && b.y > ROOF - 90 && b.y < ROOF) {
           b.done = true;
           L.hp--;
           L.flash = 100;
           if (L.hp <= 0) {
-            this.won = 2200;
+            this.won = STOP_MS + 2200;
+            this.gapX = LOCO_X + LOCO_W - CAM_END + 26 + STOP_DIST + (CAM_END - this.cam);
             this.enemyShots = [];
-            this.popup("Trein gestopt!", W / 2, 120, "#6ee07a");
+            this.tunnel = null;
+            this.popup("NOODREM!", W / 2, 120, "#ffd24a");
           }
         }
       }
       this.bullets = this.bullets.filter((b) => !b.done);
     },
 
+    // dead kidnappers: shot ones collapse on the roof, tunnel victims fly off the train
+    updateBody(e, dt) {
+      const s = dt / 1000;
+      if (e.swept) {
+        const w = e.swept;
+        e.x += w.vx * s;
+        w.vy += 900 * s;
+        w.y += w.vy * s;
+        w.rot -= 6 * s;
+        if (w.y > 300) e.gone = true;
+      } else e.fall = Math.min(1, (e.fall || 0) + dt / 350);
+    },
+
+    drawBody(ctx, e, sx, t) {
+      if (e.swept) {
+        ctx.save();
+        ctx.translate(sx, ROOF - 30 + e.swept.y);
+        ctx.rotate(e.swept.rot);
+        G.drawKid(ctx, 0, 30, 0.72, e.look, { adult: true, t: 0, armAngle: -2.6, noBlood: true, noShadow: true });
+        ctx.restore();
+        return;
+      }
+      if (e.fall < 1) {
+        ctx.save();
+        ctx.translate(sx, ROOF);
+        ctx.rotate(e.fallDir * e.fall * 1.5);
+        G.drawKid(ctx, 0, 0, 0.72, e.look, { adult: true, t: 0, noBlood: true, noShadow: true, armAngle: -2 });
+        ctx.restore();
+        return;
+      }
+      G.drawKid(ctx, sx + e.fallDir * 18, ROOF, 0.72, e.look, { adult: true, t: 0, pose: "down", facing: e.fallDir });
+    },
+
     render(ctx, t) {
       const p = this.p;
       const cam = this.cam;
+      G.fx.setCamera(cam, 0);
       drawScenery(ctx, this.scroll);
+      if (this.won) this.drawBrokenBridge(ctx, this.gapX, t);
       drawTrain(ctx, cam, t);
+      G.fx.drawDecals(ctx);
 
       for (const e of this.enemies) {
         const sx = e.x - cam;
-        if (sx < -40 || sx > W + 40) continue;
+        if (sx < -60 || sx > W + 60) continue;
+        if (e.dead) {
+          this.drawBody(ctx, e, sx, t);
+          continue;
+        }
         ctx.save();
         ctx.beginPath();
         ctx.rect(sx - 40, 0, 80, ROOF);
         ctx.clip();
-        const hand = G.drawKid(ctx, sx, ROOF + (1 - e.up) * 70 + (e.dead ? (1 - e.timer / 600) * 70 : 0), 0.72, e.look, {
-          adult: true, t, facing: p.x < e.x ? -1 : 1, armAngle: -0.05, flash: e.flash > 0, dizzy: e.dead, angry: !e.dead,
+        const hand = G.drawKid(ctx, sx, ROOF + (1 - e.up) * 70, 0.72, e.look, {
+          adult: true, t, facing: p.x < e.x ? -1 : 1, armAngle: -0.05, flash: e.flash > 0, angry: true, noBlood: true,
         });
-        if (!e.dead && e.up >= 1) G.drawRifle(ctx, hand, p.x < e.x ? Math.PI : 0, p.x < e.x ? -1 : 1, 0.7);
+        if (e.up >= 1) G.drawRifle(ctx, hand, p.x < e.x ? Math.PI : 0, p.x < e.x ? -1 : 1, 0.7);
         ctx.restore();
-        if (!e.dead && e.state === "aim" && e.up >= 1) {
+        if (e.state === "aim" && e.up >= 1) {
           const k = 1 - e.timer / ENEMY_AIM;
           ctx.fillStyle = "rgba(0,0,0,0.5)";
           ctx.fillRect(sx - 16, ROOF - 82, 32, 4);
@@ -394,8 +501,8 @@
       const L = this.leader;
       if (L) {
         const sx = L.x - cam;
-        const hand = G.drawKid(ctx, sx, ROOF, 0.85, L.look, { adult: true, t, facing: -1, armAngle: 0, flash: L.flash > 0, pose: L.hp > 0 ? "stand" : "down", dizzy: L.hp <= 0, angry: true });
-        if (L.hp > 0) {
+        const hand = G.drawKid(ctx, sx, ROOF, 0.85, L.look, { adult: true, t, facing: -1, armAngle: 0, flash: L.flash > 0, pose: L.hp > 0 ? (L.duck ? "crawl" : "stand") : "down", angry: true });
+        if (L.hp > 0 && !L.duck) {
           ctx.fillStyle = "#3a3a3a";
           ctx.fillRect(hand.x - 34, hand.y - 6, 36, 12);
           for (let k = 0; k < 3; k++) ctx.fillRect(hand.x - 46, hand.y - 5 + k * 4, 14, 2);
@@ -442,13 +549,33 @@
       // tunnel
       const tn = this.tunnel;
       if (tn) {
-        if (tn.warn > 0) G.drawBanner(ctx, "TUNNEL! Bukken met ↓", "#ffd24a", 90);
-        ctx.fillStyle = "#3a2a1a";
-        ctx.fillRect(tn.sx, 0, TUNNEL_LEN, ROOF - 70);
-        ctx.fillStyle = "#5a4a3a";
-        ctx.fillRect(tn.sx - 14, 0, 14, ROOF - 40);
-        ctx.fillStyle = "rgba(0,0,0,0.45)";
-        ctx.fillRect(tn.sx, ROOF - 70, TUNNEL_LEN, H - ROOF + 70);
+        if (tn.warn > 0) G.drawBanner(ctx, tn.bridge ? "LAGE BRUG! Bukken met ↓" : "TUNNEL! Bukken met ↓", "#ffd24a", 90);
+        if (tn.bridge) {
+          // stone viaduct crossing low over the track
+          ctx.fillStyle = "#6a6258";
+          ctx.fillRect(tn.sx, ROOF - 120, tn.len, 56);
+          ctx.fillStyle = "#4a443c";
+          ctx.fillRect(tn.sx, ROOF - 70, tn.len, 6);
+          ctx.strokeStyle = "rgba(0,0,0,0.25)";
+          ctx.lineWidth = 1;
+          for (let k = 0; k < 4; k++) {
+            ctx.beginPath();
+            ctx.moveTo(tn.sx, ROOF - 110 + k * 12);
+            ctx.lineTo(tn.sx + tn.len, ROOF - 110 + k * 12);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#5a4a3a";
+          ctx.fillRect(tn.sx - 6, 0, tn.len + 12, ROOF - 120);
+          ctx.fillStyle = "rgba(0,0,0,0.3)";
+          ctx.fillRect(tn.sx, ROOF - 64, tn.len, H);
+        } else {
+          ctx.fillStyle = "#3a2a1a";
+          ctx.fillRect(tn.sx, 0, tn.len, ROOF - 70);
+          ctx.fillStyle = "#5a4a3a";
+          ctx.fillRect(tn.sx - 14, 0, 14, ROOF - 40);
+          ctx.fillStyle = "rgba(0,0,0,0.45)";
+          ctx.fillRect(tn.sx, ROOF - 70, tn.len, H - ROOF + 70);
+        }
       }
 
       if (this.flash > 0) {
@@ -475,8 +602,46 @@
       ctx.font = "bold 11px Segoe UI, Roboto, sans-serif";
       ctx.textAlign = "right";
       ctx.fillText(`BRUG over ${Math.ceil(this.time / 1000)}s`, W - 14, 36);
-      if (this.won) G.drawBanner(ctx, "Trein gestopt!", "#6ee07a", 140);
+      if (this.won) G.drawBanner(ctx, this.stopped ? "Trein gestopt — net op tijd!" : "NOODREM!", this.stopped ? "#6ee07a" : "#ffd24a", 140);
       G.drawPopups(ctx, this.popups);
+    },
+
+    // the ravine with the collapsed bridge that the train stops in front of (gx = edge on screen)
+    drawBrokenBridge(ctx, gx, t) {
+      if (gx > W + 20) return;
+      const top = ROOF + 92;
+      const g = ctx.createLinearGradient(0, top, 0, H);
+      g.addColorStop(0, "#5a4430");
+      g.addColorStop(1, "#1a120c");
+      ctx.fillStyle = g;
+      ctx.fillRect(gx, top, W - gx + 10, H - top);
+      ctx.fillStyle = "#3a6a8a";
+      ctx.fillRect(gx + 30, H - 14, W, 14);
+      ctx.fillStyle = "rgba(255,255,255,0.3)";
+      for (let k = 0; k < 6; k++) ctx.fillRect(gx + 40 + ((k * 70 + t * 30) % (W - gx)), H - 9, 16, 2);
+      // the bridge deck snapped off and hanging down
+      ctx.save();
+      ctx.translate(gx, top);
+      ctx.rotate(0.9);
+      ctx.fillStyle = "#4a4a50";
+      ctx.fillRect(0, -6, 70, 8);
+      ctx.strokeStyle = "#3a3a40";
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 70; k += 14) {
+        ctx.beginPath();
+        ctx.moveTo(k, 2);
+        ctx.lineTo(k + 7, 14);
+        ctx.lineTo(k + 14, 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // rails ending in the air
+      ctx.fillStyle = "#777";
+      ctx.fillRect(gx - 200, top - 4, 210, 3);
+      ctx.fillStyle = "#c03030";
+      ctx.fillRect(gx - 6, top - 30, 4, 26);
+      ctx.fillStyle = "#e0e0e0";
+      ctx.fillRect(gx - 16, top - 34, 24, 8);
     },
 
     hud() {

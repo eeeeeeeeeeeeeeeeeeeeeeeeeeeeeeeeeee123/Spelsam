@@ -41,24 +41,88 @@
     return true;
   }
 
+  // Top-down tank. The front has a sloped armour plate, headlights and a
+  // light beam; the back has the engine grille and exhausts.
   function drawTank(ctx, t, body, turret, flash) {
     ctx.save();
     ctx.translate(t.x, t.y);
     ctx.rotate(t.angle);
-    ctx.fillStyle = "#222";
-    ctx.fillRect(-20, -17, 40, 7);
-    ctx.fillRect(-20, 10, 40, 7);
-    ctx.fillStyle = flash ? "#fff" : body;
-    ctx.fillRect(-17, -12, 34, 24);
+    // headlight beams on the ground ahead
+    ctx.fillStyle = "rgba(255,240,170,0.13)";
+    ctx.beginPath();
+    ctx.moveTo(19, -9);
+    ctx.lineTo(64, -22);
+    ctx.lineTo(64, 22);
+    ctx.lineTo(19, 9);
+    ctx.fill();
+    // shadow
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.fillRect(-19, -16, 42, 36);
+    // tracks with moving treads
+    ctx.fillStyle = "#1e1e1e";
+    ctx.fillRect(-21, -18, 42, 8);
+    ctx.fillRect(-21, 10, 42, 8);
+    ctx.fillStyle = "#3a3a3a";
+    const off = ((t.tread || 0) % 6 + 6) % 6;
+    for (let x = -21 + off; x < 21; x += 6) {
+      ctx.fillRect(x, -18, 2, 8);
+      ctx.fillRect(x, 10, 2, 8);
+    }
+    // hull: square back, sloped nose
+    const g = ctx.createLinearGradient(0, -12, 0, 12);
+    g.addColorStop(0, flash ? "#fff" : G.shadeOf(body, 1.2));
+    g.addColorStop(1, flash ? "#ddd" : G.shadeOf(body, 0.8));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-18, -12);
+    ctx.lineTo(10, -12);
+    ctx.lineTo(19, -6);
+    ctx.lineTo(19, 6);
+    ctx.lineTo(10, 12);
+    ctx.lineTo(-18, 12);
+    ctx.closePath();
+    ctx.fill();
+    // front armour plate highlight
+    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    ctx.beginPath();
+    ctx.moveTo(10, -12);
+    ctx.lineTo(19, -6);
+    ctx.lineTo(19, 6);
+    ctx.lineTo(10, 12);
+    ctx.closePath();
+    ctx.fill();
+    // headlights
+    ctx.fillStyle = "#fff6b0";
+    ctx.beginPath();
+    ctx.arc(17, -8, 2.2, 0, Math.PI * 2);
+    ctx.arc(17, 8, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    // engine grille and exhausts at the back
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    for (let k = 0; k < 4; k++) ctx.fillRect(-16 + k * 3, -8, 1.6, 16);
+    ctx.fillStyle = "#2a2a2a";
+    ctx.fillRect(-21, -7, 3, 4);
+    ctx.fillRect(-21, 3, 3, 4);
     ctx.restore();
+
     ctx.save();
     ctx.translate(t.x, t.y);
     ctx.rotate(t.turret);
-    ctx.fillStyle = flash ? "#fff" : turret;
+    ctx.fillStyle = flash ? "#fff" : G.shadeOf(turret, 0.7);
+    ctx.fillRect(0, -3.5, 30, 7);
+    ctx.fillStyle = "#1a1a1a";
+    ctx.fillRect(27, -4.5, 5, 9);
+    const tg = ctx.createRadialGradient(-2, -3, 1, 0, 0, 11);
+    tg.addColorStop(0, flash ? "#fff" : G.shadeOf(turret, 1.3));
+    tg.addColorStop(1, flash ? "#ddd" : turret);
+    ctx.fillStyle = tg;
     ctx.beginPath();
-    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(0, -3, 28, 6);
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.arc(-3, -3, 3, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -141,7 +205,7 @@
       this.popups = G.updatePopups(this.popups, dt);
       for (const b of this.booms) b.life -= dt;
       this.booms = this.booms.filter((b) => b.life > 0);
-      if (G.held.action) this.doFire();
+      if (G.held.action || G.mouseDown) this.doFire();
 
       // driving: tank controls
       const turn = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
@@ -149,6 +213,7 @@
       p.angle += turn * TURN * s;
       p.x += Math.cos(p.angle) * drive * SPEED * s;
       p.y += Math.sin(p.angle) * drive * SPEED * s;
+      p.tread = (p.tread || 0) + drive * SPEED * s;
       collide(p);
       const want = Math.atan2(this.aim.y - p.y, this.aim.x - p.x);
       p.turret += G.clamp(angDiff(want, p.turret), -TURRET_TURN * s, TURRET_TURN * s);
@@ -189,6 +254,7 @@
           const ox = e.x, oy = e.y;
           e.x += Math.cos(e.angle) * ENEMY_SPEED * s;
           e.y += Math.sin(e.angle) * ENEMY_SPEED * s;
+          e.tread = (e.tread || 0) + ENEMY_SPEED * s;
           collide(e);
           if (Math.hypot(e.x - ox, e.y - oy) < ENEMY_SPEED * s * 0.3) e.goalT = 0;
         }

@@ -16,7 +16,10 @@
 
   const BLOOD = ["#8e0b0b", "#a81212", "#c01818", "#7a0808"];
   const ALIEN = ["#3f8a1a", "#58b02a", "#6ac830"];
-  const MAX_DECALS = 260;
+  const MAX_DECALS = 220;
+  // how long blood stays on the ground before it fades away (ms)
+  const SPLAT_LIFE = 9000;
+  const POOL_LIFE = 22000;
 
   const fx = (G.fx = {
     // blood only where adults fight (chapter 4 and later); main.js switches this
@@ -28,6 +31,13 @@
     clock: 0,
     shakeT: 0,
     shakeMag: 0,
+    // world camera: scrolling levels call fx.setCamera(x, y) every frame so
+    // blood sticks to the ground instead of to the screen
+    camX: 0,
+    camY: 0,
+    // side-view levels (train roofs, platforms): blood lies flatter
+    flat: false,
+    decalsDrawn: false,
   });
 
   fx.reset = () => {
@@ -36,12 +46,27 @@
     fx.recentHits = [];
     fx.pools = [];
     fx.shakeT = 0;
+    fx.camX = 0;
+    fx.camY = 0;
+    fx.flat = false;
+  };
+
+  // main.js calls this at the start of every frame
+  fx.frameStart = () => {
+    fx.decalsDrawn = false;
+  };
+
+  fx.setCamera = (x = 0, y = 0) => {
+    fx.camX = x;
+    fx.camY = y;
   };
 
   const blob = (n = 7) => Array.from({ length: n }, () => 0.6 + Math.random() * 0.55);
 
+  // x, y in world coordinates
   function addDecal(x, y, r, color, grow = 0) {
-    fx.decals.push({ x, y, r: grow ? 1 : r, target: r, grow, color, rot: Math.random() * 6, pts: blob(8), life: 30000 });
+    const life = grow ? POOL_LIFE : SPLAT_LIFE * (0.7 + Math.random() * 0.6);
+    fx.decals.push({ x, y, r: grow ? 1 : r, target: r, grow, color, rot: Math.random() * 6, pts: blob(8), life, maxLife: life });
     if (fx.decals.length > MAX_DECALS) fx.decals.shift();
   }
 
@@ -55,8 +80,8 @@
       const a = o.dir !== undefined ? o.dir + (Math.random() - 0.5) * 1.4 : Math.random() * Math.PI * 2;
       const sp = (40 + Math.random() * 140) * scale;
       fx.parts.push({
-        x: x + (Math.random() - 0.5) * 4,
-        y,
+        x: x + fx.camX + (Math.random() - 0.5) * 4,
+        y: y + fx.camY,
         z: h,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp * 0.5,
@@ -66,20 +91,20 @@
         mist: Math.random() < 0.25,
       });
     }
-    if (o.splat !== false) addDecal(x + (Math.random() - 0.5) * 6, y + 2, (8 + Math.random() * 8) * scale, G.pick(pal));
+    if (o.splat !== false) addDecal(x + fx.camX + (Math.random() - 0.5) * 6, y + fx.camY + 2, (8 + Math.random() * 8) * scale, G.pick(pal));
   };
 
   // A growing pool under someone who went down.
   fx.pool = (x, y, size = 16, alien = false) => {
     if (!fx.enabled || !G.gore) return;
-    addDecal(x, y, size, alien ? ALIEN[0] : BLOOD[0], 1);
+    addDecal(x + fx.camX, y + fx.camY, fx.flat ? size * 0.75 : size, alien ? ALIEN[0] : BLOOD[0], 1);
   };
 
   fx.sparks = (x, y, n = 10, color = "#ffd27a") => {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 60 + Math.random() * 200;
-      fx.parts.push({ x, y, z: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 0, r: 1.2, color, spark: true, life: 250 + Math.random() * 200 });
+      fx.parts.push({ x: x + fx.camX, y: y + fx.camY, z: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 0, r: 1.2, color, spark: true, life: 250 + Math.random() * 200 });
     }
   };
 
@@ -106,9 +131,10 @@
       }
     }
     if (o.pose === "down" || o.dead) {
-      if (!fx.pools.some((q) => Math.abs(q.x - x) < 26 && Math.abs(q.y - y) < 26)) {
-        fx.pools.push({ x, y });
-        fx.pool(x - (o.facing || 1) * 16 * s, y + 9 * s, 24 * Math.max(0.7, s * 1.8), alien);
+      const wx = x + fx.camX, wy = y + fx.camY;
+      if (!fx.pools.some((q) => Math.abs(q.x - wx) < 26 && Math.abs(q.y - wy) < 26)) {
+        fx.pools.push({ x: wx, y: wy });
+        fx.pool(x - (o.facing || 1) * 16 * s, y + (fx.flat ? -1 : 9 * s), 24 * Math.max(0.7, s * 1.8), alien);
       }
     }
   };
@@ -151,60 +177,123 @@
     return { x: (Math.random() - 0.5) * 2 * m, y: (Math.random() - 0.5) * 2 * m };
   };
 
-  // Blood on top of the level picture (decals first, flying drops after).
-  fx.drawWorld = (ctx) => {
+  // Blood on the ground. Levels call this after their floor and before the
+  // people, so the blood lies under the bodies; otherwise drawWorld does it.
+  fx.drawDecals = (ctx) => {
+    fx.decalsDrawn = true;
+    const cx = fx.camX, cy = fx.camY;
+    const ys = fx.flat ? 0.2 : 0.55;
     for (const d of fx.decals) {
-      ctx.globalAlpha = Math.min(d.grow ? 0.8 : 0.92, d.life / 3000);
-      ctx.fillStyle = d.color;
+      const x = d.x - cx, y = d.y - cy;
+      if (x < -d.r - 10 || x > W + d.r + 10 || y < -d.r - 10 || y > H + d.r + 10) continue;
+      // fresh blood is bright, it darkens and then fades away
+      const age = 1 - d.life / d.maxLife;
+      ctx.globalAlpha = Math.min(d.grow ? 0.82 : 0.9, d.life / 2500);
+      ctx.fillStyle = age > 0.45 ? "#5a0606" : d.color;
       ctx.beginPath();
       d.pts.forEach((k, i) => {
         const a = d.rot + (i / d.pts.length) * Math.PI * 2;
-        const px = d.x + Math.cos(a) * d.r * k, py = d.y + Math.sin(a) * d.r * k * 0.55;
+        const px = x + Math.cos(a) * d.r * k, py = y + Math.sin(a) * d.r * k * ys;
         if (i) ctx.lineTo(px, py);
         else ctx.moveTo(px, py);
       });
       ctx.closePath();
       ctx.fill();
-      if (d.r > 6) {
+      if (d.r > 6 && age < 0.45) {
         ctx.fillStyle = "rgba(255,255,255,0.08)";
         ctx.beginPath();
-        ctx.ellipse(d.x - d.r * 0.25, d.y - d.r * 0.12, d.r * 0.3, d.r * 0.1, 0, 0, Math.PI * 2);
+        ctx.ellipse(x - d.r * 0.25, y - d.r * 0.12, d.r * 0.3, d.r * 0.1, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
     ctx.globalAlpha = 1;
+  };
+
+  // Flying drops and sparks over the level picture (plus the blood on the
+  // ground, when the level did not draw it under its people already).
+  fx.drawWorld = (ctx) => {
+    if (!fx.decalsDrawn) fx.drawDecals(ctx);
+    const cx = fx.camX, cy = fx.camY;
     for (const p of fx.parts) {
       ctx.fillStyle = p.color;
       if (p.spark) {
         ctx.globalAlpha = Math.min(1, p.life / 150);
-        ctx.fillRect(p.x - 1, p.y - 1, 2.4, 2.4);
+        ctx.fillRect(p.x - cx - 1, p.y - cy - 1, 2.4, 2.4);
         continue;
       }
       ctx.globalAlpha = p.mist ? 0.45 : 1;
       ctx.beginPath();
-      ctx.arc(p.x, p.y - p.z, p.mist ? p.r * 2.2 : p.r, 0, Math.PI * 2);
+      ctx.arc(p.x - cx, p.y - cy - p.z, p.mist ? p.r * 2.2 : p.r, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
   };
 
   // ---- film look ----
-  let vignette = null;
+  // Baked once: a multiply layer (warm grade, vignette, grime texture, darker
+  // floor) and a soft-light layer (cool shadows, warm light from the top).
+  let multLayer = null, softLayer = null;
   const grain = [];
+  function soft(c, x, y, r, color) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, color.replace(/[\d.]+\)$/, "0)"));
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
   function buildPost() {
-    vignette = document.createElement("canvas");
-    vignette.width = W;
-    vignette.height = H;
-    const v = vignette.getContext("2d");
-    const g = v.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.86);
+    multLayer = document.createElement("canvas");
+    multLayer.width = W;
+    multLayer.height = H;
+    const m = multLayer.getContext("2d");
+    m.fillStyle = "#dcd8d0";
+    m.fillRect(0, 0, W, H);
+    // grime: soft dark and light blotches, then fine specks
+    for (let i = 0; i < 70; i++) soft(m, Math.random() * W, Math.random() * H, 20 + Math.random() * 80, `rgba(40,30,20,${0.03 + Math.random() * 0.05})`);
+    for (let i = 0; i < 40; i++) soft(m, Math.random() * W, Math.random() * H, 20 + Math.random() * 70, `rgba(255,250,240,${0.04 + Math.random() * 0.05})`);
+    for (let i = 0; i < 1600; i++) {
+      m.fillStyle = `rgba(30,24,18,${0.05 + Math.random() * 0.08})`;
+      m.fillRect(Math.random() * W, Math.random() * H, 1, 1);
+    }
+    for (let i = 0; i < 30; i++) {
+      // faint scratches
+      m.strokeStyle = `rgba(40,30,20,${0.04 + Math.random() * 0.04})`;
+      m.lineWidth = 0.6;
+      m.beginPath();
+      const x = Math.random() * W, y = Math.random() * H, a = Math.random() * Math.PI;
+      m.moveTo(x, y);
+      m.lineTo(x + Math.cos(a) * (10 + Math.random() * 40), y + Math.sin(a) * (10 + Math.random() * 40));
+      m.stroke();
+    }
+    // the lower part of the picture is a little darker: depth
+    const fl = m.createLinearGradient(0, H * 0.45, 0, H);
+    fl.addColorStop(0, "rgba(0,0,0,0)");
+    fl.addColorStop(1, "rgba(0,0,0,0.16)");
+    m.fillStyle = fl;
+    m.fillRect(0, 0, W, H);
+    const g = m.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.86);
     g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(1, "rgba(0,0,0,0.62)");
-    v.fillStyle = g;
-    v.fillRect(0, 0, W, H);
+    g.addColorStop(1, "rgba(0,0,0,0.6)");
+    m.fillStyle = g;
+    m.fillRect(0, 0, W, H);
+
+    softLayer = document.createElement("canvas");
+    softLayer.width = W;
+    softLayer.height = H;
+    const sl = softLayer.getContext("2d");
+    sl.fillStyle = "rgba(28,40,54,0.36)";
+    sl.fillRect(0, 0, W, H);
+    const lg = sl.createRadialGradient(W * 0.32, -H * 0.15, 0, W * 0.32, -H * 0.15, H * 1.05);
+    lg.addColorStop(0, "rgba(255,232,196,0.5)");
+    lg.addColorStop(0.55, "rgba(255,232,196,0.12)");
+    lg.addColorStop(1, "rgba(255,232,196,0)");
+    sl.fillStyle = lg;
+    sl.fillRect(0, 0, W, H);
+
     for (let k = 0; k < 4; k++) {
       const c = document.createElement("canvas");
-      c.width = W / 2;
-      c.height = H / 2;
+      c.width = W;
+      c.height = H;
       const gx = c.getContext("2d");
       const img = gx.createImageData(c.width, c.height);
       for (let i = 0; i < img.data.length; i += 4) {
@@ -218,27 +307,21 @@
   }
 
   fx.post = (ctx, t) => {
-    if (!vignette) buildPost();
+    if (!multLayer) buildPost();
     ctx.save();
-    // muted, slightly cool colours with deeper shadows
+    // muted colours
     ctx.globalCompositeOperation = "saturation";
-    ctx.globalAlpha = 0.3;
+    ctx.globalAlpha = 0.28;
     ctx.fillStyle = "#808080";
     ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "multiply";
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#dcd8d0";
-    ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = "soft-light";
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = "#1c2836";
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
-    ctx.drawImage(vignette, 0, 0);
+    ctx.drawImage(softLayer, 0, 0, W, H);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.drawImage(multLayer, 0, 0, W, H);
     // film grain
     ctx.globalCompositeOperation = "overlay";
-    ctx.globalAlpha = 0.07;
+    ctx.globalAlpha = 0.06;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(grain[Math.floor(t * 24) % grain.length], 0, 0, W, H);
     ctx.restore();

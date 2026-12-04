@@ -85,20 +85,73 @@
     for (let x = -off; x < W; x += 60) ctx.fillRect(x, ROAD_Y + 8, 30, 4);
   }
 
-  function drawCover(ctx, c) {
-    if (c.kind === "house") {
-      ctx.fillStyle = "#c8a878";
-      ctx.fillRect(c.x - 40, c.y - 60, 80, 60);
-      ctx.fillStyle = "#a88858";
-      ctx.fillRect(c.x - 44, c.y - 66, 88, 8);
-      ctx.fillStyle = "#3a2a1a";
-      ctx.fillRect(c.x - 12, c.y - 46, 24, 22);
-    } else {
-      ctx.fillStyle = "#9a7a5a";
+  const WIN = { x: -13, y: -50, w: 26, h: 24 }; // window of a house, relative to its base
+
+  // mud-brick house (the window is drawn separately, with whoever is in it)
+  function drawHouse(ctx, x, y, hits) {
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fillRect(x - 38, y - 2, 92, 6);
+    const g = ctx.createLinearGradient(x - 40, 0, x + 40, 0);
+    g.addColorStop(0, "#d4b484");
+    g.addColorStop(1, "#b09060");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 40, y - 62, 80, 62);
+    // side wall in shadow: depth
+    ctx.fillStyle = "#8a6a44";
+    ctx.beginPath();
+    ctx.moveTo(x + 40, y - 62);
+    ctx.lineTo(x + 52, y - 68);
+    ctx.lineTo(x + 52, y - 6);
+    ctx.lineTo(x + 40, y);
+    ctx.fill();
+    ctx.fillStyle = "#a88858";
+    ctx.fillRect(x - 44, y - 68, 96, 7);
+    // cracks and bullet holes
+    ctx.strokeStyle = "rgba(80,60,40,0.4)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 10);
+    ctx.lineTo(x - 24, y - 22);
+    ctx.lineTo(x - 27, y - 30);
+    ctx.moveTo(x + 22, y - 60);
+    ctx.lineTo(x + 26, y - 48);
+    ctx.stroke();
+    ctx.fillStyle = "#4a3a2a";
+    for (const [hx, hy] of hits) {
       ctx.beginPath();
-      ctx.ellipse(c.x, c.y - 10, 42, 22, 0, Math.PI, 0);
+      ctx.arc(x + hx, y + hy, 1.4, 0, Math.PI * 2);
       ctx.fill();
     }
+    // door
+    ctx.fillStyle = "#4a3422";
+    ctx.fillRect(x + 18, y - 30, 14, 30);
+  }
+
+  function drawWindowFrame(ctx, x, y) {
+    ctx.strokeStyle = "#6a4e30";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + WIN.x, y + WIN.y, WIN.w, WIN.h);
+    ctx.fillStyle = "#8a6a44";
+    ctx.fillRect(x + WIN.x - 4, y + WIN.y + WIN.h, WIN.w + 8, 4);
+  }
+
+  // sandbags / rock that a gunman hides behind
+  function drawRock(ctx, x, y) {
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+    ctx.beginPath();
+    ctx.ellipse(x + 4, y + 1, 46, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const g = ctx.createLinearGradient(0, y - 34, 0, y);
+    g.addColorStop(0, "#b09070");
+    g.addColorStop(1, "#7a5a3c");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 10, 42, 22, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,240,210,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(x - 14, y - 24, 14, 5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   G.CAREER_LEVELS.soldaat[4] = {
@@ -125,6 +178,8 @@
       this.overheat = 0;
       this.bullets = [];
       this.enemies = [];
+      this.covers = [];
+      this.cam = 0;
       this.rpgs = [];
       this.spawnTimer = 1200;
       this.flash = 0;
@@ -155,10 +210,13 @@
     onPointer(x, y) { this.aim = { x, y }; this.doFire(); },
     onPointerMove(x, y) { this.aim = { x, y }; },
 
+    // houses and rocks belong to the world: they scroll past and stay standing
     spawn() {
       const kind = Math.random() < 0.5 ? "house" : "rock";
       const y = 200 + Math.random() * 90;
-      this.enemies.push({ x: W + 50, y, kind, hp: ENEMY_HP, state: "hidden", timer: 400 + Math.random() * 600, rpg: Math.random() < 0.3, look: G.ENEMY_LOOK(), flash: 0 });
+      const c = { wx: this.cam + W + 60, y, kind, hits: [] };
+      this.covers.push(c);
+      this.enemies.push({ cover: c, x: W + 60, y, kind, hp: ENEMY_HP, state: "hidden", timer: 400 + Math.random() * 600, rpg: Math.random() < 0.3, look: G.ENEMY_LOOK(), flash: 0 });
     },
 
     hurt(dmg, text) {
@@ -181,7 +239,7 @@
         this.overheat -= dt;
         if (this.overheat <= 0) this.heat = 40;
       } else this.heat = Math.max(0, this.heat - COOL * s);
-      if (G.held.action) this.doFire();
+      if (G.held.action || G.mouseDown) this.doFire();
       this.scroll += SCROLL * s;
 
       this.time -= dt;
@@ -198,9 +256,15 @@
         this.spawn();
       }
 
+      this.cam += SCROLL * 0.6 * s;
+      G.fx.setCamera(this.cam, 0);
       for (const e of this.enemies) {
-        e.x -= SCROLL * 0.6 * s;
+        e.x = e.cover.wx - this.cam;
         e.flash = Math.max(0, e.flash - dt);
+        if (e.dead) {
+          e.deadT += dt;
+          continue;
+        }
         e.timer -= dt;
         if (e.state === "hidden" && e.timer <= 0 && e.x < W - 40) {
           e.state = "aim";
@@ -219,7 +283,8 @@
         }
         if (this.over) return;
       }
-      this.enemies = this.enemies.filter((e) => e.x > -60 && !e.dead);
+      this.enemies = this.enemies.filter((e) => e.x > -90);
+      this.covers = this.covers.filter((c) => c.wx - this.cam > -90);
 
       for (const r of this.rpgs) {
         r.x += r.vx * s;
@@ -250,12 +315,23 @@
             b.done = true;
             e.hp--;
             e.flash = 80;
+            G.fx.bleed(e.x, e.y + 4, 36, { n: 10, scale: 0.8, dir: Math.atan2(b.vy, b.vx) });
             if (e.hp <= 0) {
               e.dead = true;
+              e.deadT = 0;
               this.kills++;
               this.popup("RAAK", e.x, e.y - 70, "#6ee07a");
             }
             break;
+          }
+        }
+        // stray bullets leave holes in the houses
+        if (!b.done) {
+          for (const c of this.covers) {
+            const cx = c.wx - this.cam;
+            if (c.kind === "house" && b.x > cx - 40 && b.x < cx + 40 && b.y > c.y - 62 && b.y < c.y && Math.random() < 0.08) {
+              if (c.hits.length < 30) c.hits.push([b.x - cx, b.y - c.y]);
+            }
           }
         }
       }
@@ -266,25 +342,35 @@
     render(ctx, t) {
       drawDesert(ctx, this.scroll);
 
-      // enemies behind their cover
-      for (const e of this.enemies) {
-        const up = e.state === "aim" ? 1 : e.state === "duck" ? 0.25 : 0;
-        if (up > 0) {
-          const hand = G.drawKid(ctx, e.x, e.y - 8 + (1 - up) * 40, 0.6, e.look, { adult: true, t, facing: -1, armAngle: -0.1, flash: e.flash > 0 });
-          if (up === 1) {
-            if (e.rpg) {
-              ctx.fillStyle = "#4a5a3a";
-              ctx.fillRect(hand.x - 22, hand.y - 6, 30, 7);
-            } else G.drawRifle(ctx, hand, Math.PI, -1, 0.6);
-            // aim bar
-            const k = 1 - e.timer / AIM_MS;
-            ctx.fillStyle = "rgba(0,0,0,0.5)";
-            ctx.fillRect(e.x - 16, e.y - 74, 32, 4);
-            ctx.fillStyle = e.rpg ? "#ff8a3a" : "#ff4040";
-            ctx.fillRect(e.x - 16, e.y - 74, 32 * k, 4);
+      G.fx.setCamera(this.cam, 0);
+      G.fx.drawDecals(ctx);
+      // houses and rocks, far ones first, each with its gunman
+      const byCover = new Map(this.enemies.map((e) => [e.cover, e]));
+      const covers = [...this.covers].sort((a, b) => a.y - b.y);
+      for (const c of covers) {
+        const x = c.wx - this.cam;
+        if (x < -90 || x > W + 90) continue;
+        const e = byCover.get(c);
+        if (c.kind === "house") {
+          drawHouse(ctx, x, c.y, c.hits);
+          ctx.fillStyle = "#1a120a";
+          ctx.fillRect(x + WIN.x, c.y + WIN.y, WIN.w, WIN.h);
+          if (e && !e.dead) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x + WIN.x, c.y + WIN.y, WIN.w, WIN.h);
+            ctx.clip();
+            this.drawGunman(ctx, e, t, c.y - 8);
+            ctx.restore();
           }
+          drawWindowFrame(ctx, x, c.y);
+          if (e && !e.dead) this.drawAimBar(ctx, e);
+        } else {
+          if (e && !e.dead) this.drawGunman(ctx, e, t, c.y - 8);
+          drawRock(ctx, x, c.y);
+          if (e && !e.dead) this.drawAimBar(ctx, e);
         }
-        drawCover(ctx, e);
+        if (e && e.dead) this.drawBody(ctx, e, x, c, t);
       }
 
       drawTruck(ctx, 330, ROAD_Y + 8, t);
@@ -362,6 +448,56 @@
       ctx.textAlign = "right";
       ctx.fillText(`${Math.ceil(this.time / 1000)}s`, W - 14, 26);
       G.drawPopups(ctx, this.popups);
+    },
+
+    drawGunman(ctx, e, t, baseY) {
+      const up = e.state === "aim" ? 1 : e.state === "duck" ? 0.25 : 0;
+      if (up <= 0) return;
+      const hand = G.drawKid(ctx, e.x, baseY + (1 - up) * 40, 0.6, e.look, { adult: true, t, facing: -1, armAngle: -0.1, flash: e.flash > 0, noBlood: true });
+      if (up === 1) {
+        if (e.rpg) {
+          ctx.fillStyle = "#4a5a3a";
+          ctx.fillRect(hand.x - 22, hand.y - 6, 30, 7);
+        } else G.drawRifle(ctx, hand, Math.PI, -1, 0.6);
+      }
+    },
+
+    drawAimBar(ctx, e) {
+      if (e.state !== "aim") return;
+      const k = 1 - e.timer / AIM_MS;
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(e.x - 16, e.y - 74, 32, 4);
+      ctx.fillStyle = e.rpg ? "#ff8a3a" : "#ff4040";
+      ctx.fillRect(e.x - 16, e.y - 74, 32 * k, 4);
+    },
+
+    // a shot gunman falls forward out of the window / over the rock and stays lying there
+    drawBody(ctx, e, x, c, t) {
+      const fall = Math.min(1, e.deadT / 450);
+      const fromY = c.kind === "house" ? c.y - 30 : c.y - 20;
+      const groundY = c.y + 12;
+      if (fall < 1) {
+        const y = fromY + (groundY - fromY) * fall * fall;
+        ctx.save();
+        ctx.translate(x - 6, y);
+        ctx.rotate(-fall * 1.4);
+        G.drawKid(ctx, 0, 0, 0.6, e.look, { adult: true, t: 0, facing: -1, armAngle: -2.4, noBlood: true, noShadow: true });
+        ctx.restore();
+        return;
+      }
+      if (!e.pooled) {
+        e.pooled = true;
+        G.fx.pool(x - 2, groundY + 3, 15);
+        G.fx.bleed(x - 6, groundY, 4, { n: 8, scale: 0.6 });
+      }
+      G.drawKid(ctx, x - 6, groundY, 0.6, e.look, { adult: true, t: 0, facing: -1, pose: "down", noBlood: true });
+      if (c.kind === "house") {
+        // blood running down the wall under the window
+        ctx.fillStyle = "rgba(110,8,8,0.75)";
+        const len = Math.min(18, (e.deadT - 450) / 60);
+        ctx.fillRect(x - 4, c.y + WIN.y + WIN.h + 4, 3, len);
+        ctx.fillRect(x + 3, c.y + WIN.y + WIN.h + 4, 2, len * 0.6);
+      }
     },
 
     hud() {

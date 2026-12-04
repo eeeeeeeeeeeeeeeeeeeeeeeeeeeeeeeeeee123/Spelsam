@@ -171,7 +171,7 @@
           this.api.complete();
         }
       }
-      if (G.held.action) this.doFire();
+      if (G.held.action || G.mouseDown) this.doFire();
 
       if (G.held.left) sh.a -= TURN * s;
       if (G.held.right) sh.a += TURN * s;

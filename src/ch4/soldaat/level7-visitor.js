@@ -12,6 +12,12 @@
   const NADE_WARN = 1100;
   const NADE_R = 52;
   const INTRO_MS = 2600;
+  const GRENADES = 3;
+  const GREN_RANGE = 240;
+  const GREN_FLIGHT = 650;
+  const GREN_FUSE = 350;
+  const GREN_R = 60;
+  const GREN_DMG = 6;
   const CRATES = [
     { x: 110, y: 120, w: 50, h: 40 }, { x: 380, y: 110, w: 50, h: 40 },
     { x: 245, y: 200, w: 50, h: 50 }, { x: 90, y: 300, w: 50, h: 40 },
@@ -83,7 +89,8 @@
     intro:
       "Midden in de nacht stort er een <strong>capsule</strong> neer naast je basis. Er stapt iemand uit in een <strong>ruimtepak</strong>...<br>" +
       "Hij denkt dat jij een alien bent. Jij denkt hetzelfde. <strong>Duel tussen de kratten!</strong><br>" +
-      "Lopen met <strong>pijltjes / WASD</strong>, mik met de <strong>muis</strong>, schiet met <strong>klik</strong> / <strong>SPATIE</strong>. Kratten houden kogels tegen. Rode cirkel = plasmagranaat: wegwezen!",
+      "Lopen met <strong>WASD / pijltjes</strong>, mik met de <strong>muis</strong>, schiet met <strong>klik</strong> (ingedrukt = doorvuren) of SPATIE. Kratten houden kogels tegen.<br>" +
+      "<strong>G</strong> = <strong>granaat</strong> gooien naar je muis (3 stuks): perfect om hem achter een krat vandaan te blazen! Paarse cirkel = zijn plasmagranaat: wegwezen!",
 
     drawBackground(ctx, t) {
       drawBase(ctx, t);
@@ -98,10 +105,27 @@
       this.bullets = [];
       this.bolts = [];
       this.nades = [];
+      this.grenades = [];
+      this.scorch = [];
+      this.grenLeft = GRENADES;
       this.flash = 0;
       this.popups = [];
       this.over = false;
       this.won = 0;
+    },
+
+    // G: throw a grenade at the mouse; it arcs over the crates and blows up
+    onGadget() {
+      if (this.over || this.won || this.grenLeft <= 0) return;
+      this.grenLeft--;
+      const p = this.p;
+      let tx = this.aim.x, ty = this.aim.y;
+      const d = Math.hypot(tx - p.x, ty - p.y);
+      if (d > GREN_RANGE) {
+        tx = p.x + ((tx - p.x) / d) * GREN_RANGE;
+        ty = p.y + ((ty - p.y) / d) * GREN_RANGE;
+      }
+      this.grenades.push({ sx: p.x, sy: p.y - 10, tx: G.clamp(tx, 30, W - 30), ty: G.clamp(ty, 60, H - 15), t: 0 });
     },
 
     popup(text, x, y, color) {
@@ -169,12 +193,12 @@
         }
         return;
       }
-      if (G.held.action) this.doFire();
+      if (G.held.action || G.mouseDown) this.doFire();
 
       const mx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
       const my = (G.held.down ? 1 : 0) - (G.held.up ? 1 : 0);
       p.moving = !!(mx || my);
-      if (p.moving && m.state !== "talk") {
+      if (p.moving) {
         const len = Math.hypot(mx, my);
         p.x += (mx / len) * SPEED * s;
         p.y += (my / len) * SPEED * s;
@@ -260,6 +284,39 @@
       }
       this.nades = this.nades.filter((n) => !n.done);
 
+      // your grenades
+      for (const g of this.grenades) {
+        g.t += dt;
+        if (g.t >= GREN_FLIGHT + GREN_FUSE && !g.boom) {
+          g.boom = 450;
+          G.fx.shake(7, 300);
+          G.fx.sparks(g.tx, g.ty, 26, "#ffb040");
+          this.scorch.push({ x: g.tx, y: g.ty });
+          if (this.scorch.length > 8) this.scorch.shift();
+          if (Math.hypot(m.x - g.tx, m.y - g.ty) < GREN_R && m.state !== "talk") {
+            m.hp -= GREN_DMG;
+            m.flash = 200;
+            this.popup(`BOEM! -${GREN_DMG}`, m.x, m.y - 50, "#ffb040");
+            // blown out of cover
+            m.state = "move";
+            m.timer = 0;
+            m.cover = this.pickCover();
+            if (m.hp <= 0) {
+              this.won = 3200;
+              this.bolts = [];
+              this.nades = [];
+            }
+          }
+          if (Math.hypot(p.x - g.tx, p.y - g.ty) < GREN_R * 0.7) this.hurt();
+        }
+        if (g.boom) {
+          g.boom -= dt;
+          if (g.boom <= 0) g.done = true;
+        }
+      }
+      this.grenades = this.grenades.filter((g) => !g.done);
+      if (this.over) return;
+
       for (const b of this.bolts) {
         b.x += b.vx * s;
         b.y += b.vy * s;
@@ -293,6 +350,13 @@
     render(ctx, t) {
       drawBase(ctx, t);
       const p = this.p, m = this.m;
+      for (const sc of this.scorch) {
+        ctx.fillStyle = "rgba(10,8,6,0.45)";
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, 26, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      G.fx.drawDecals(ctx);
 
       for (const n of this.nades) {
         if (n.warn > 0) {
@@ -342,6 +406,40 @@
       G.drawHelmet(ctx, p.x, p.y + 14, 0.5, p.facing);
       G.drawRifle(ctx, hand, ang, p.facing, 0.55, this.fire > FIRE_MS / 2);
 
+      // grenades in flight (shadow on the ground, the grenade itself in an arc) and blasts
+      for (const g of this.grenades) {
+        if (g.boom) {
+          const k = 1 - g.boom / 450;
+          ctx.fillStyle = `rgba(255,${180 - k * 120},40,${0.75 * (1 - k)})`;
+          ctx.beginPath();
+          ctx.arc(g.tx, g.ty, GREN_R * (0.4 + k * 0.7), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(60,55,50,${0.5 * (1 - k)})`;
+          ctx.beginPath();
+          ctx.arc(g.tx, g.ty - k * 30, GREN_R * (0.3 + k * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+        const k = Math.min(1, g.t / GREN_FLIGHT);
+        const gx = g.sx + (g.tx - g.sx) * k, gy = g.sy + (g.ty - g.sy) * k;
+        const hgt = Math.sin(k * Math.PI) * 60;
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 4, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#3a4a2a";
+        ctx.beginPath();
+        ctx.arc(gx, gy - hgt, 4, 0, Math.PI * 2);
+        ctx.fill();
+        if (k >= 1) {
+          ctx.strokeStyle = `rgba(255,60,40,${0.5 + 0.4 * Math.sin(t * 30)})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(g.tx, g.ty, GREN_R, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
       ctx.fillStyle = "#ffe066";
       for (const b of this.bullets) ctx.fillRect(b.x - 2, b.y - 1, 4, 2);
       for (const b of this.bolts) {
@@ -382,6 +480,9 @@
       ctx.font = "bold 12px Segoe UI, Roboto, sans-serif";
       ctx.textAlign = "right";
       ctx.fillText("👽 Space marine", W - 14, 30);
+      ctx.textAlign = "left";
+      ctx.fillStyle = this.grenLeft ? "#ffd24a" : "rgba(255,255,255,0.4)";
+      ctx.fillText(`G = granaat ×${this.grenLeft}`, 14, 50);
       G.drawPopups(ctx, this.popups);
     },
 

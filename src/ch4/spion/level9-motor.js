@@ -119,7 +119,7 @@
       this.flash = Math.max(0, this.flash - dt);
       this.crash = Math.max(0, this.crash - dt);
       this.popups = G.updatePopups(this.popups, dt);
-      if (G.held.action) this.doShoot();
+      if (G.held.action || G.mouseDown) this.doShoot();
       this.scroll += SCROLL * s;
 
       this.time -= dt;

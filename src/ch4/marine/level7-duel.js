@@ -169,7 +169,7 @@
         }
         return;
       }
-      if (G.held.action) this.doFire();
+      if (G.held.action || G.mouseDown) this.doFire();
 
       const mx = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
       const my = (G.held.down ? 1 : 0) - (G.held.up ? 1 : 0);

@@ -5,18 +5,21 @@
   const LZ_X = 110;
   const TEAM = 4;
   const TEAM_HP = 2;
-  const TEAM_SPEED = 13;
+  const TEAM_SPEED = 12;
   const MAX_LOST = 2;
-  const HELI_HP = 4;
+  const HELI_HP = 3;
   const FIRE_MS = 60;
   const SPIN_MS = 450; // minigun has to spin up
-  const HEAT_PER_SHOT = 2.2;
+  const HEAT_PER_SHOT = 3.1;
   const COOL = 35;
   const OVERHEAT_MS = 1500;
   const BULLET_SPEED = 1000;
-  const ENEMY_HP = 3;
-  const AIM_MS = 1600;
-  const RPG_SPEED = 210;
+  const ENEMY_HP = 4;
+  const AIM_MS = 1150;
+  const RPG_SPEED = 265;
+  const JEEP_HP = 26;
+  const JEEP_AT = [0.3, 0.65]; // team progress at which an armed jeep arrives
+  const JEEP_FIRE = 1100;
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -84,7 +87,7 @@
     intro:
       "Je team zit vast in de jungle. Jij hangt in de deur van de helikopter achter een <strong>minigun</strong>.<br>" +
       "Mik met de <strong>muis</strong>, houd <strong>klik</strong> / <strong>SPATIE</strong> ingedrukt (de minigun moet even opstarten). Niet te lang: <strong>oververhitting</strong>!<br>" +
-      "Bescherm je team tot ze bij de <strong>landingsplek</strong> zijn. Schiet ook de <strong>raketten</strong> op de heli neer. Verlies je 2 teamleden, dan is de missie mislukt.",
+      "Bescherm je team tot ze bij de <strong>landingsplek</strong> zijn. Schiet ook de <strong>raketten</strong> op de heli neer (3 treffers = neergestort). Pas op voor <strong>jeeps met een machinegeweer</strong>! Verlies je 2 teamleden, dan is de missie mislukt.",
 
     drawBackground(ctx, t) {
       drawJungle(ctx, t);
@@ -103,7 +106,9 @@
       this.bullets = [];
       this.enemies = [];
       this.rpgs = [];
-      this.spawnTimer = 1500;
+      this.spawnTimer = 1200;
+      this.jeeps = [];
+      this.jeepsSent = 0;
       this.popups = [];
       this.lost = 0;
       this.flash = 0;
@@ -169,12 +174,45 @@
       }
 
       // enemies come out of the tree line, behind and around the team
+      // the closer the team gets, the more desperate the enemy: more and faster
+      const progress = 1 - (Math.max(...running.map((m) => m.x)) - LZ_X) / (W - 30 - LZ_X);
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
-        this.spawnTimer = 1300 + Math.random() * 900;
+        this.spawnTimer = (800 - progress * 320) + Math.random() * 450;
         const rear = Math.max(...running.map((m) => m.x));
-        const x = G.clamp(rear - 80 + Math.random() * 260, 180, W - 15);
-        this.enemies.push({ x, y: 285 + Math.random() * 70, hp: ENEMY_HP, up: 0, timer: AIM_MS, rpg: Math.random() < 0.25, look: G.ENEMY_LOOK(), flash: 0 });
+        const n = Math.random() < 0.3 + progress * 0.3 ? 2 : 1;
+        for (let k = 0; k < n; k++) {
+          const x = G.clamp(rear - 120 + Math.random() * 300, 180, W - 15);
+          this.enemies.push({ x, y: 285 + Math.random() * 70, hp: ENEMY_HP, up: 0, timer: AIM_MS * (0.8 + Math.random() * 0.4), rpg: Math.random() < 0.35, look: G.ENEMY_LOOK(), flash: 0 });
+        }
+      }
+      if (this.jeepsSent < JEEP_AT.length && progress >= JEEP_AT[this.jeepsSent]) {
+        this.jeepsSent++;
+        this.jeeps.push({ x: W + 70, stop: G.clamp(Math.max(...running.map((m) => m.x)) + 90, 260, W - 60), hp: JEEP_HP, timer: 1400, flash: 0, look: G.ENEMY_LOOK() });
+        this.popup("JEEP MET MACHINEGEWEER!", W - 120, 200, "#ff8a3a");
+      }
+      for (const j of this.jeeps) {
+        j.flash = Math.max(0, j.flash - dt);
+        if (j.dead) {
+          j.burn = (j.burn || 0) + dt;
+          continue;
+        }
+        if (j.x > j.stop) j.x = Math.max(j.stop, j.x - 120 * s);
+        else {
+          j.timer -= dt;
+          if (j.timer <= 0) {
+            j.timer = JEEP_FIRE;
+            const targets = this.team.filter((m) => !m.dead && !m.safe);
+            if (targets.length) {
+              const tg = G.pick(targets);
+              tg.hp--;
+              tg.flash = 300;
+              this.popup("-1", tg.x, GROUND - 60, "#ff6b6b");
+              if (tg.hp <= 0) this.manDown(tg);
+              if (this.over) return;
+            }
+          }
+        }
       }
       for (const e of this.enemies) {
         e.flash = Math.max(0, e.flash - dt);
@@ -197,21 +235,14 @@
             tg.hp--;
             tg.flash = 300;
             this.popup("-1", tg.x, GROUND - 60, "#ff6b6b");
-            if (tg.hp <= 0) {
-              tg.dead = true;
-              this.lost++;
-              this.flash = 400;
-              this.popup("MAN DOWN!", tg.x, GROUND - 70, "#ff4040");
-              if (this.lost >= MAX_LOST) {
-                this.over = true;
-                this.api.fail("Je verloor te veel teamleden.");
-                return;
-              }
-            }
+            if (tg.hp <= 0) this.manDown(tg);
+            if (this.over) return;
           }
         }
       }
-      this.enemies = this.enemies.filter((e) => !e.dead || e.timer > 0);
+      // the fallen stay where they fell (the oldest bodies are cleared away)
+      const dead = this.enemies.filter((e) => e.dead);
+      if (dead.length > 14) this.enemies.splice(this.enemies.indexOf(dead[0]), 1);
 
       for (const r of this.rpgs) {
         r.x += r.vx * s;
@@ -243,6 +274,21 @@
           }
         }
         if (b.done) continue;
+        for (const j of this.jeeps) {
+          if (j.dead || b.x < j.x - 46 || b.x > j.x + 46 || b.y < 300 || b.y > 362) continue;
+          b.done = true;
+          j.hp--;
+          j.flash = 60;
+          if (Math.random() < 0.3) G.fx.sparks(b.x, b.y, 3);
+          if (j.hp <= 0) {
+            j.dead = true;
+            G.fx.shake(8, 400);
+            G.fx.sparks(j.x, 330, 30, "#ffa040");
+            this.popup("JEEP KAPOT!", j.x, 280, "#6ee07a");
+          }
+          break;
+        }
+        if (b.done) continue;
         for (const e of this.enemies) {
           if (e.dead || e.up < 0.6) continue;
           if (Math.abs(b.x - e.x) < 10 && b.y > e.y - 50 && b.y < e.y) {
@@ -261,8 +307,70 @@
       this.rpgs = this.rpgs.filter((r) => !r.done);
     },
 
+    manDown(tg) {
+      tg.dead = true;
+      this.lost++;
+      this.flash = 400;
+      this.popup("MAN DOWN!", tg.x, GROUND - 70, "#ff4040");
+      if (this.lost >= MAX_LOST) {
+        this.over = true;
+        this.api.fail("Je verloor te veel teamleden.");
+      }
+    },
+
+    drawJeep(ctx, j, t) {
+      const y = 352;
+      ctx.save();
+      ctx.translate(j.x, y);
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 50, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = j.dead ? "#2a2a24" : j.flash > 0 ? "#c8c8a0" : "#6a6a3a";
+      ctx.fillRect(-46, -26, 92, 22);
+      ctx.fillRect(-10, -40, 34, 16);
+      ctx.fillStyle = "#1a1a1a";
+      for (const wx of [-30, 30]) {
+        ctx.beginPath();
+        ctx.arc(wx, -3, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      if (j.dead) {
+        // burning wreck
+        for (let k = 0; k < 4; k++) {
+          const ph = (j.burn / 600 + k / 4) % 1;
+          ctx.fillStyle = `rgba(${k % 2 ? 255 : 200},${120 + k * 20},30,${0.6 * (1 - ph)})`;
+          ctx.beginPath();
+          ctx.arc(j.x - 12 + k * 8, y - 40 - ph * 40, 8 + ph * 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(40,40,40,${0.4 * (1 - ph)})`;
+          ctx.beginPath();
+          ctx.arc(j.x - 8 + k * 6, y - 70 - ph * 70, 12 + ph * 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return;
+      }
+      const hand = G.drawKid(ctx, j.x - 30, y - 26, 0.45, j.look, { adult: true, t, facing: -1, armAngle: -0.1, angry: true, noBlood: true });
+      ctx.fillStyle = "#222";
+      ctx.fillRect(hand.x - 30, hand.y - 4, 30, 5);
+      ctx.fillRect(j.x - 34, y - 34, 6, 10);
+      if (j.x <= j.stop && j.timer < 200) {
+        ctx.fillStyle = "#ffd24a";
+        ctx.beginPath();
+        ctx.arc(hand.x - 33, hand.y - 2, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(j.x - 30, y - 74, 60, 5);
+      ctx.fillStyle = "#ff8a3a";
+      ctx.fillRect(j.x - 30, y - 74, 60 * (j.hp / JEEP_HP), 5);
+    },
+
     render(ctx, t) {
       drawJungle(ctx, t);
+      G.fx.drawDecals(ctx);
+      for (const j of this.jeeps) this.drawJeep(ctx, j, t);
 
       for (const e of this.enemies) {
         const hand = G.drawKid(ctx, e.x, e.y + (1 - e.up) * 30, 0.5, e.look, { adult: true, t, facing: -1, armAngle: -0.3, flash: e.flash > 0, pose: e.dead ? "down" : "stand", angry: true });

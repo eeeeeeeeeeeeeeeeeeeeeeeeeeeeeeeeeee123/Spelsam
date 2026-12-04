@@ -86,6 +86,8 @@
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+  // the canvas has twice the pixels of the 540x450 game world, for sharp drawing
+  const SCALE = canvas.width / G.W;
   const confettiCanvas = document.getElementById("confettiCanvas");
   const confettiCtx = confettiCanvas.getContext("2d");
   const previewCanvas = document.getElementById("previewCanvas");
@@ -108,7 +110,7 @@
   let lastTime = performance.now();
   let draft = { ...G.appearance };
 
-  // Godmode: endless hearts and a skip button. Toggle with G or the menu button.
+  // Godmode: endless hearts and a skip button (menu button; N skips a level).
   const GOD_KEY = "spelsam-godmode";
   let godmode = false;
   try {
@@ -281,6 +283,10 @@
     const dt = Math.min(50, now - lastTime);
     lastTime = now;
     const t = now / 1000;
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    G.fx.frameStart();
 
     if (mode === "playing") {
       level().update(dt, t);
@@ -290,7 +296,7 @@
     const shake = inLevel ? G.fx.shakeOffset() : null;
     if (shake) {
       ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(-20, -20, G.W + 40, G.H + 40);
       ctx.save();
       ctx.translate(shake.x, shake.y);
     }
@@ -321,6 +327,8 @@
 
   // Held directions, for levels with free movement instead of discrete steps.
   G.held = { up: false, down: false, left: false, right: false, block: false, action: false };
+  // raw keys by physical code (e.g. "KeyW", "ArrowUp"), for levels that split WASD and the arrows
+  G.keys = {};
   const isBlockKey = (e) => e.key === "b" || e.key === "B";
 
   function direction(name, repeat) {
@@ -333,47 +341,88 @@
     if (mode === "playing") level().onAction?.();
   }
 
-  const keyName = (e) => KEY_DIRS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  // Directions are tracked per physical key, so holding an arrow and its WASD
+  // twin, or a key whose letter changes with Shift/CapsLock, never leaves a
+  // direction stuck on or off.
+  const CODE_DIRS = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+  const keyDir = (e) => CODE_DIRS[e.code] || KEY_DIRS[e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  const keyId = (e) => e.code || e.key;
+  const downDirs = new Map(); // key id -> direction
+  function syncDir(name) {
+    let on = false;
+    for (const d of downDirs.values()) if (d === name) on = true;
+    G.held[name] = on;
+  }
+  function releaseAll() {
+    downDirs.clear();
+    for (const name of Object.keys(G.held)) G.held[name] = false;
+    G.keys = {};
+    G.mouseDown = false;
+  }
 
   window.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLInputElement) return;
-    const name = keyName(e);
+    G.keys[e.code] = true;
+    if (mode === "playing" && level().onKey?.(e.code, e.repeat)) {
+      e.preventDefault();
+      return;
+    }
+    const name = keyDir(e);
     if (name) {
       e.preventDefault();
+      downDirs.set(keyId(e), name);
       direction(name, e.repeat);
-    } else if (e.code === "Space") {
+    } else if (e.code === "Space" || e.key === " ") {
       e.preventDefault();
       G.held.action = true;
       if (!e.repeat) action();
     } else if (isBlockKey(e)) {
       G.held.block = true;
-    } else if ((e.key === "g" || e.key === "G") && !e.repeat) {
-      setGodmode(!godmode);
+    } else if ((e.key === "g" || e.key === "G" || e.code === "KeyG") && !e.repeat) {
+      // G = the gadget of the level (grenade, invisibility, ...)
+      if (mode === "playing") level().onGadget?.();
     } else if ((e.key === "n" || e.key === "N") && !e.repeat) {
       skipLevel();
     }
   });
 
   window.addEventListener("keyup", (e) => {
-    const name = keyName(e);
-    if (name) G.held[name] = false;
-    else if (isBlockKey(e)) G.held.block = false;
-    else if (e.code === "Space") G.held.action = false;
+    G.keys[e.code] = false;
+    const id = keyId(e);
+    if (downDirs.has(id)) {
+      const name = downDirs.get(id);
+      downDirs.delete(id);
+      syncDir(name);
+    } else {
+      const name = keyDir(e);
+      if (name) {
+        // released a key we never saw going down (e.g. pressed before the page had focus)
+        for (const [k, d] of downDirs) if (d === name) downDirs.delete(k);
+        syncDir(name);
+      } else if (isBlockKey(e)) G.held.block = false;
+      else if (e.code === "Space" || e.key === " ") G.held.action = false;
+    }
   });
 
-  window.addEventListener("blur", () => {
-    for (const name of Object.keys(G.held)) G.held[name] = false;
+  window.addEventListener("blur", releaseAll);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseAll();
   });
 
   document.querySelectorAll("#touchControls [data-dir]").forEach((btn) => {
     const name = btn.dataset.dir;
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
+      try {
+        btn.setPointerCapture(e.pointerId);
+      } catch (err) {}
+      downDirs.set("touch-" + name, name);
       direction(name, false);
     });
-    for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
       btn.addEventListener(type, () => {
-        G.held[name] = false;
+        downDirs.delete("touch-" + name);
+        syncDir(name);
       });
     }
   });
@@ -399,7 +448,7 @@
 
   function canvasPoint(e) {
     const r = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) * canvas.width) / r.width, y: ((e.clientY - r.top) * canvas.height) / r.height };
+    return { x: ((e.clientX - r.left) * G.W) / r.width, y: ((e.clientY - r.top) * G.H) / r.height };
   }
 
   // whether the mouse button is held on the canvas (for hold-to-fire weapons)
