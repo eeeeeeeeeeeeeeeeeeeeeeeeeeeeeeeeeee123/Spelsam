@@ -49,6 +49,7 @@
           const id = sideId();
           const L = G.SIDE_LEVELS[id][n] || (placeholders[`${id}${n}`] ||= placeholder(n));
           const v = L[prop];
+          if (prop === "intro" && L.blockHint) return v + G.sx.BLOCK_HINT;
           return typeof v === "function" ? v.bind(L) : v;
         },
       },

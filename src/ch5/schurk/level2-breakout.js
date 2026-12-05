@@ -55,6 +55,7 @@
   }
 
   G.SIDE_LEVELS.schurk[2] = {
+    blockHint: true,
     title: "Level 2 — Uitbreken uit het lab (32 jaar)",
     intro:
       "Je bent 32. Het lab wil je opsluiten om je krachten te onderzoeken. Daar heb je geen zin in.<br>" +

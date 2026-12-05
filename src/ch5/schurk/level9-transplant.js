@@ -40,6 +40,7 @@
   }
 
   G.SIDE_LEVELS.schurk[9] = {
+    blockHint: true,
     title: "Level 9 — Krachtentransplantatie (39 jaar)",
     intro:
       "Je bent 39. De vuurschurk <strong>Magmaro</strong> heeft wat jij wilt: <strong>vuurkrachten</strong>. Jij hebt een machine om krachten over te zetten...<br>" +

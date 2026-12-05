@@ -5,7 +5,8 @@
   const LOCO_TOP = 296;
   const START_V = 130;
   const DIST = 1000;
-  const PUSH_DECEL = 8;
+  const PUSH_DECEL = 14;
+  const MAX_DRONES = 2;
   const RUNAWAY = 0.6;
   const STAMINA_DRAIN = 22;
   const STAMINA_REGEN = 28;
@@ -99,7 +100,7 @@
     intro:
       "Je bent 36. Een volle trein rijdt <strong>zonder remmen</strong> op een <strong>ingestorte brug</strong> af!<br>" +
       "Vlieg voor de locomotief en <strong>houd ← ingedrukt</strong> om hem af te remmen. Je <strong>kracht</strong>-meter loopt dan leeg: laat af en toe los om bij te tanken.<br>" +
-      "<strong>Drones</strong> van de schurk schieten je weg. Schiet ze neer met de <strong>muis</strong>. Stop de trein voor de afgrond!",
+      "<strong>Drones</strong> van de schurk schieten je weg (nooit meer dan 2 tegelijk). Schiet ze neer met de <strong>muis</strong>, of houd <strong>B</strong> / de <strong>rechtermuisknop</strong> ingedrukt voor een <strong>energieschild</strong> (kost kracht). Stop de trein voor de afgrond!",
 
     drawBackground(ctx, t) {
       drawScene(ctx, t, 0, DIST);
@@ -191,6 +192,9 @@
       if (p.x < FRONT + 12 && p.y > LOCO_TOP + 10) p.x = FRONT + 12;
       p.x = G.clamp(p.x, 20, W - 20);
 
+      // energy shield (B / right mouse button) costs power while it is up
+      this.shield = !!G.held.block && p.stamina > 0 && !p.tired;
+      if (this.shield) p.stamina = Math.max(0, p.stamina - 6 * s);
       const atFront = p.x < FRONT + 22 && p.y > LOCO_TOP + 14;
       p.pushing = atFront && G.held.left && !p.tired && p.kx < 60;
       if (p.pushing) {
@@ -222,16 +226,18 @@
 
       // drones
       this.droneT -= dt;
-      if (this.droneT <= 0 && this.drones.length < 3) {
+      if (this.droneT <= 0 && this.drones.length < MAX_DRONES) {
         this.droneT = 3800;
         this.drones.push({ x: W + 20, y: 80 + Math.random() * 100, hp: 3, flash: 0, fireT: 1500, ph: Math.random() * 6 });
       }
       for (const d of this.drones) {
         d.flash = Math.max(0, d.flash - dt);
         d.ph += s * 1.3;
-        const tx = p.x + 90 + Math.cos(d.ph) * 60, ty = p.y - 110 + Math.sin(d.ph * 1.3) * 40;
+        // they hover around you but always stay on screen
+        const tx = G.clamp(p.x + 90 + Math.cos(d.ph) * 60, 30, W - 30), ty = G.clamp(p.y - 110 + Math.sin(d.ph * 1.3) * 40, 60, RAIL - 60);
         d.x += (tx - d.x) * Math.min(1, s * 1.4);
-        d.y += (Math.max(60, ty) - d.y) * Math.min(1, s * 1.4);
+        d.y += (ty - d.y) * Math.min(1, s * 1.4);
+        if (d.x > W - 20) d.x = Math.max(W - 20, d.x - 240 * s);
         d.fireT -= dt;
         if (d.fireT <= 0) {
           d.fireT = 1700 + Math.random() * 700;
@@ -243,9 +249,13 @@
         sh.x += sh.vx * s;
         sh.y += sh.vy * s;
         if (sh.x < 0 || sh.x > W || sh.y < 0 || sh.y > RAIL) sh.done = true;
-        else if (Math.hypot(sh.x - p.x, sh.y - (p.y - 20)) < 14) {
+        else if (Math.hypot(sh.x - p.x, sh.y - (p.y - 20)) < (this.shield ? 24 : 14)) {
           sh.done = true;
-          this.hurt();
+          if (this.shield) {
+            p.stamina = Math.max(0, p.stamina - 14);
+            G.fx.sparks(sh.x, sh.y, 6, "#9fd3ff");
+            this.popup("Geblokt!", p.x, p.y - 50, "#9fd3ff");
+          } else this.hurt();
         }
       }
       this.shots = this.shots.filter((sh) => !sh.done);
@@ -278,6 +288,15 @@
       for (const d of this.drones) G.sx.drawDrone(ctx, d.x, d.y, t, { flash: d.flash > 0 });
       ctx.globalAlpha = p.invuln > 0 && Math.floor(t * 12) % 2 ? 0.5 : 1;
       G.sx.drawSuper(ctx, p.x, p.y + 12, 0.5, "held", { t, facing: -1, pose: "stand", armAngle: p.pushing ? 0 : -0.4, flying: true, angry: p.pushing, noShadow: true });
+      if (this.shield) {
+        ctx.strokeStyle = `rgba(110,190,255,${0.6 + 0.3 * Math.sin(t * 12)})`;
+        ctx.fillStyle = "rgba(110,190,255,0.12)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y - 18, 26, 32, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.globalAlpha = 1;
       ctx.strokeStyle = "#ffe080";
       ctx.lineWidth = 2;

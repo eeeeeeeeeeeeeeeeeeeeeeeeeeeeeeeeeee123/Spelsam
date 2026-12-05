@@ -56,6 +56,7 @@
   }
 
   G.SIDE_LEVELS.held[8] = {
+    blockHint: true,
     title: "Level 8 — Gevangenisopstand (38 jaar)",
     intro:
       "Je bent 38. In de <strong>supergevangenis</strong> zijn alle superschurken tegelijk uitgebroken!<br>" +

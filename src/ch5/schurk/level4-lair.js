@@ -49,6 +49,7 @@
   }
 
   G.SIDE_LEVELS.schurk[4] = {
+    blockHint: true,
     title: "Level 4 — Je schurkenhol verdedigen (34 jaar)",
     intro:
       "Je bent 34 en hebt van het gestolen goud een <strong>geheim hol in een vulkaan</strong> gebouwd. In het midden staat je <strong>energiemachine</strong>.<br>" +

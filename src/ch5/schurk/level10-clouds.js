@@ -29,6 +29,7 @@
   }
 
   G.SIDE_LEVELS.schurk[10] = {
+    blockHint: true,
     title: "Level 10 — Eindduel in de wolken (40 jaar)",
     intro:
       "Je bent 40. Alleen <strong>de superheld</strong> staat nog tussen jou en de wereldheerschappij. Het laatste gevecht, <strong>hoog boven de wolken</strong>, midden in een onweer.<br>" +

@@ -140,18 +140,36 @@
   // pushes o out of walls; returns the speed lost against a wall (for slam damage)
   sx.collide = (o, r, walls, arena) => {
     let hit = false;
-    for (const w of walls) {
-      const cx = G.clamp(o.x, w.x, w.x + w.w), cy = G.clamp(o.y, w.y, w.y + w.h);
-      const d = Math.hypot(o.x - cx, o.y - cy);
-      if (d < r) {
-        hit = true;
-        if (d > 0) {
-          o.x = cx + ((o.x - cx) / d) * r;
-          o.y = cy + ((o.y - cy) / d) * r;
-        } else o.y = w.y - r;
-      }
-    }
     const a = arena;
+    // two passes, so being squeezed between two walls (or a wall and the edge) settles instead of jittering
+    for (let pass = 0; pass < 2; pass++) {
+      for (const w of walls) {
+        const cx = G.clamp(o.x, w.x, w.x + w.w), cy = G.clamp(o.y, w.y, w.y + w.h);
+        const d = Math.hypot(o.x - cx, o.y - cy);
+        if (d < r) {
+          hit = true;
+          if (d > 0) {
+            o.x = cx + ((o.x - cx) / d) * r;
+            o.y = cy + ((o.y - cy) / d) * r;
+          } else {
+            // centre inside the wall (thrown in hard): leave by the shortest way that stays in the arena
+            const outs = [
+              { x: w.x - r, y: o.y, d: o.x - w.x },
+              { x: w.x + w.w + r, y: o.y, d: w.x + w.w - o.x },
+              { x: o.x, y: w.y - r, d: o.y - w.y },
+              { x: o.x, y: w.y + w.h + r, d: w.y + w.h - o.y },
+            ].filter((q) => q.x >= a.x + r && q.x <= a.x + a.w - r && q.y >= a.y + r && q.y <= a.y + a.h - r);
+            const best = outs.sort((m, n) => m.d - n.d)[0];
+            if (best) {
+              o.x = best.x;
+              o.y = best.y;
+            }
+          }
+        }
+      }
+      o.x = G.clamp(o.x, a.x + r, a.x + a.w - r);
+      o.y = G.clamp(o.y, a.y + r, a.y + a.h - r);
+    }
     if (o.x < a.x + r || o.x > a.x + a.w - r || o.y < a.y + r || o.y > a.y + a.h - r) hit = true;
     o.x = G.clamp(o.x, a.x + r, a.x + a.w - r);
     o.y = G.clamp(o.y, a.y + r, a.y + a.h - r);
@@ -183,7 +201,11 @@
     L.aim = { x: W / 2, y: H / 2 };
     L.over = false;
     L.won = 0;
+    // every chapter 5 fight can block: B or the right mouse button raises an energy shield all around you
+    L.canBlock = o.canBlock ?? true;
+    L.blockAll = o.blockAll ?? true;
   };
+  sx.BLOCK_HINT = "<br><strong>B</strong> of <strong>rechtermuisknop</strong> ingedrukt = <strong>blokkeren</strong> met een energieschild (kost kracht, je loopt trager).";
 
   sx.popup = (L, text, x, y, color = "#fff") => L.popups.push({ text, x, y, color, life: 1100 });
 
@@ -191,14 +213,16 @@
   sx.hurtPlayer = (L, dmg = 1, text, from) => {
     const p = L.p;
     if (p.invuln > 0 || L.over || L.won) return;
-    if (from && sx.blocking(L) && (from.x - p.x) * p.facing > -12) {
-      p.stamina = Math.max(0, p.stamina - 22 * dmg);
+    if (sx.blocking(L) && (L.blockAll || (from && (from.x - p.x) * p.facing > -12))) {
+      p.stamina = Math.max(0, p.stamina - (L.blockAll ? 16 : 22) * dmg);
       p.invuln = 250;
-      G.fx.sparks(p.x + p.facing * 14, p.y - 28, 6, "#fff0c0");
-      sx.popup(L, p.stamina > 0 ? "Geblokt!" : "Dekking kapot!", p.x, p.y - 50, "#9fd3ff");
-      const d = Math.hypot(p.x - from.x, p.y - from.y) || 1;
-      p.kx += ((p.x - from.x) / d) * 90;
-      p.ky += ((p.y - from.y) / d) * 90;
+      G.fx.sparks(from ? p.x + Math.sign(from.x - p.x || 1) * 16 : p.x, p.y - 28, 6, "#fff0c0");
+      sx.popup(L, p.stamina > 0 ? "Geblokt!" : "Schild kapot!", p.x, p.y - 50, "#9fd3ff");
+      if (from) {
+        const d = Math.hypot(p.x - from.x, p.y - from.y) || 1;
+        p.kx += ((p.x - from.x) / d) * 90;
+        p.ky += ((p.y - from.y) / d) * 90;
+      }
       return;
     }
     p.hp -= dmg;
@@ -246,7 +270,22 @@
     if (L.over || L.won || p.punchT > 0) return;
     p.punchT = 330;
     p.punchAnim = 160;
-    const a = Math.atan2(L.aim.y - p.y, L.aim.x - p.x);
+    // the punch turns toward the nearest opponent in reach (otherwise toward the mouse)
+    let a = Math.atan2(L.aim.y - p.y, L.aim.x - p.x);
+    let near = null, nd = 1e9;
+    for (const e of L.enemies) {
+      if (e.dead || e.ally) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < (e.r || R) + (L.meleeRange || 34) + 45 && d < nd) {
+        nd = d;
+        near = e;
+      }
+    }
+    if (near) {
+      a = Math.atan2(near.y - p.y, near.x - p.x);
+      p.facing = near.x >= p.x ? 1 : -1;
+    }
+    p.punchAng = a;
     let hit = false;
     for (const e of L.enemies) {
       if (e.dead) continue;
@@ -280,7 +319,7 @@
     p.blastT = p.fire ? 260 : 210;
     const ox = p.x, oy = p.y - 30;
     const a = Math.atan2(L.aim.y - oy, L.aim.x - ox);
-    L.blasts.push({ x: ox + Math.cos(a) * 14, y: oy + Math.sin(a) * 14, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, dmg: p.fire ? 3 : 2, fire: p.fire, life: 900 });
+    L.blasts.push({ x: ox + Math.cos(a) * 14, y: oy + Math.sin(a) * 14, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, dmg: p.blastDmg || (p.fire ? 3 : 2), fire: p.fire, life: 900 });
   };
 
   sx.inputs = (L) => ({
@@ -322,8 +361,9 @@
     p.kx *= 1 - Math.min(1, 6 * s);
     p.ky *= 1 - Math.min(1, 6 * s);
     if (!o.noCollide) sx.collide(p, R, o.flying ? [] : L.walls, L.arena);
-    p.facing = L.aim.x >= p.x ? 1 : -1;
-    if (G.mouseDown && !L.won && !L.over) {
+    if (p.punchAnim > 0 && p.punchAng !== undefined) p.facing = Math.cos(p.punchAng) >= 0 ? 1 : -1;
+    else p.facing = L.aim.x >= p.x ? 1 : -1;
+    if (G.mouseDown && !L.won && !L.over && !L.noShoot) {
       if (p.laser) sx.updateBeam(L, dt);
       else sx.blast(L);
     } else p.beam = null;
@@ -799,8 +839,8 @@
 
   sx.drawPlayer = (ctx, L, t, o = {}) => {
     const p = L.p;
-    const ang = Math.atan2(L.aim.y - (p.y - 30), L.aim.x - p.x);
     const punching = p.punchAnim > 0;
+    const ang = punching && p.punchAng !== undefined ? p.punchAng : Math.atan2(L.aim.y - (p.y - 30), L.aim.x - p.x);
     ctx.globalAlpha = p.invuln > 0 && Math.floor(t * 12) % 2 ? 0.55 : 1;
     const arm = punching ? G.clamp(p.facing === 1 ? ang : Math.PI - ang, -1.4, 1.2) : o.armAngle ?? (G.mouseDown ? G.clamp(p.facing === 1 ? ang : Math.PI - ang, -1.4, 1.2) : undefined);
     const hand = sx.drawSuper(ctx, p.x, p.y + 12, o.s || 0.5, p.side, { t, facing: p.facing, pose: p.moving ? "walk" : "stand", armAngle: arm, flying: o.flying });
@@ -810,6 +850,22 @@
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(p.x, p.y - 20, 34, ang - 0.7, ang + 0.7);
+      ctx.stroke();
+    }
+    if (sx.blocking(L)) {
+      // energy shield
+      const col = p.side === "schurk" ? "192,80,255" : "110,190,255";
+      const k = 0.7 + 0.3 * Math.sin(t * 12);
+      const g = ctx.createRadialGradient(p.x, p.y - 18, 8, p.x, p.y - 18, 30);
+      g.addColorStop(0, `rgba(${col},0)`);
+      g.addColorStop(0.75, `rgba(${col},${0.12 * k})`);
+      g.addColorStop(1, `rgba(${col},${0.45 * k})`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - 18, 26, 32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${col},${0.8 * k})`;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
     if (p.beam) {
@@ -952,6 +1008,16 @@
     ctx.fillRect(12, 28, 110, 6);
     ctx.fillStyle = p.laser ? "#ff6a3a" : sx.blastColor(p.side);
     ctx.fillRect(12, 28, 110 * (p.energy / 100), 6);
+    if (L.canBlock && L.blockAll) {
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillRect(12, 37, 110, 5);
+      ctx.fillStyle = sx.blocking(L) ? "#9fd3ff" : "#5a8ab0";
+      ctx.fillRect(12, 37, 110 * ((p.stamina ?? 100) / 100), 5);
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.font = "bold 8px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("SCHILD (B)", 126, 42);
+    }
     if (extra) {
       ctx.fillStyle = "#e8e4dc";
       ctx.font = "bold 13px Segoe UI, sans-serif";

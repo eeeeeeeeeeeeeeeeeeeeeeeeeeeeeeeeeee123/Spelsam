@@ -43,6 +43,7 @@
   }
 
   G.SIDE_LEVELS.held[7] = {
+    blockHint: true,
     title: "Level 7 — De robotfabriek (37 jaar)",
     intro:
       "Je bent 37. De schurk bouwt een <strong>robotleger</strong> in een fabriek aan de haven. Vandaag gaan je ogen gloeien: je krijgt <strong>LASEROGEN</strong>!<br>" +
@@ -112,12 +113,18 @@
       sx.updateEnemies(this, dt);
       sx.updateProjectiles(this, dt);
       if (this.over) return;
-      const robots = this.enemies.filter((e) => !e.gen).length;
+      // at most 2 robots + 1 drone, or 3 robots and no drone, at the same time
+      const walkers = this.enemies.filter((e) => !e.gen && !e.flyer).length;
+      const drones = this.enemies.filter((e) => !e.gen && e.flyer).length;
+      const options = [];
+      if ((walkers + 1 <= 2 && drones <= 1) || (walkers + 1 <= 3 && drones === 0)) options.push("robot");
+      if (walkers <= 2 && drones === 0) options.push("drone");
       this.spawnT -= dt;
-      if (this.spawnT <= 0 && robots < (this.countdown ? 3 : 5)) {
+      if (this.spawnT <= 0 && options.length) {
         this.spawnT = this.countdown ? 2600 : 3500;
         const g = G.pick(GATES);
-        sx.spawn(this, Math.random() < 0.25 ? "drone" : "robot", g.x + (Math.random() - 0.5) * 60, g.y);
+        const type = options.includes("drone") && (options.length === 1 || Math.random() < 0.3) ? "drone" : "robot";
+        sx.spawn(this, type, g.x + (Math.random() - 0.5) * 60, g.y);
       }
       if (this.countdown) {
         this.countdown -= dt;

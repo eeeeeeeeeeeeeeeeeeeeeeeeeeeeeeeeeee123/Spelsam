@@ -280,7 +280,8 @@
   }
 
   function frame(now) {
-    const dt = Math.min(50, now - lastTime);
+    // never negative: the first frame after a click can carry an older timestamp than the click
+    const dt = Math.max(0, Math.min(50, now - lastTime));
     lastTime = now;
     const t = now / 1000;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -453,9 +454,24 @@
 
   // whether the mouse button is held on the canvas (for hold-to-fire weapons)
   G.mouseDown = false;
-  window.addEventListener("pointerup", () => (G.mouseDown = false));
+  // right mouse button = block (no context menu on the game)
+  let rightBlock = false;
+  window.addEventListener("pointerup", (e) => {
+    if (e.button === 2) {
+      if (rightBlock) G.held.block = false;
+      rightBlock = false;
+      return;
+    }
+    G.mouseDown = false;
+  });
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   window.addEventListener("blur", () => (G.mouseDown = false));
   canvas.addEventListener("pointerdown", (e) => {
+    if (e.button === 2) {
+      rightBlock = true;
+      G.held.block = true;
+      return;
+    }
     G.mouseDown = true;
     if (mode !== "playing") return;
     const p = canvasPoint(e);

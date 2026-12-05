@@ -52,6 +52,7 @@
   }
 
   G.SIDE_LEVELS.schurk[3] = {
+    blockHint: true,
     title: "Level 3 — De kluis kraken (33 jaar)",
     intro:
       "Je bent 33 en hebt geld nodig voor je plannen. Vannacht kraak je de <strong>kluis van de Centrale Bank</strong>.<br>" +

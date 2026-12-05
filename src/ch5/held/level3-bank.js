@@ -47,9 +47,10 @@
   }
 
   G.SIDE_LEVELS.held[3] = {
+    blockHint: true,
     title: "Level 3 — Bankoverval (33 jaar)",
     intro:
-      "Je bent 33. Een gewapende bende overvalt de <strong>Centrale Bank</strong> en houdt <strong>gijzelaars</strong> vast.<br>" +
+      "Je bent 33. Een bende van <strong>4 overvallers</strong> overvalt de <strong>Centrale Bank</strong> en houdt <strong>gijzelaars</strong> vast.<br>" +
       "Lopen met <strong>WASD / pijltjes</strong>. <strong>SPATIE</strong> = vuistslag (gooit overvallers tegen de muur), <strong>klik / muis vasthouden</strong> = energiestraal.<br>" +
       "Raak <strong>geen gijzelaars</strong> met je straal (2× = mislukt). Als de bende verslagen is, rent <strong>de leider</strong> met de buit naar de uitgang: hou hem tegen!",
 
@@ -66,7 +67,8 @@
       this.aim = { x: W / 2, y: 100 };
       this.hostages = HOSTAGES.map((h) => ({ ...h, look: G.randomLook(), hit: false, shake: Math.random() * 6 }));
       this.strikes = 0;
-      for (const [x, y] of [[90, 80], [450, 80], [60, 250], [480, 250], [100, 160], [440, 170]]) sx.spawn(this, "thug", x, y);
+      // four robbers; when they are down the leader makes a run for it
+      for (const [x, y] of [[90, 80], [450, 80], [60, 250], [480, 250]]) sx.spawn(this, "thug", x, y);
       this.leader = null;
       this.phase = "fight";
     },
@@ -101,12 +103,7 @@
       sx.updateEnemies(this, dt);
       sx.updateProjectiles(this, dt);
       if (this.over) return;
-      if (this.phase === "fight" && !this.reinforced && this.enemies.length <= 2) {
-        this.reinforced = true;
-        for (const dx of [-50, 0, 50]) sx.spawn(this, "thug", W / 2 + dx, H - 40);
-        sx.popup(this, "Meer overvallers uit de kluis!", W / 2, 110, "#ff8a3a");
-      }
-      if (this.phase === "fight" && !this.enemies.length) {
+      if (this.phase === "fight" && !this.enemies.some((e) => !e.dead)) {
         this.phase = "chase";
         const look = { ...G.randomLook(), shirt: "#1a1a1a", pants: "#1a1a1a", hair: "kort" };
         this.leader = sx.spawn(this, "custom", W / 2, H - 50, {

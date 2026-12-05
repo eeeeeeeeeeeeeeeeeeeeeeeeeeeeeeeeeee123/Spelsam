@@ -2,8 +2,8 @@
   const { W, H } = G;
   const sx = G.sx;
   const TIME = 75000;
-  const SEQ = 5;
-  const PENALTY = 3000;
+  const SEQ = 4;
+  const PENALTY = 2000;
   const BLOCKS = [];
   for (let gx = 0; gx < 4; gx++) for (let gy = 0; gy < 3; gy++) BLOCKS.push({ x: 40 + gx * 125, y: 70 + gy * 125, w: 85, h: 85, h3: 20 + ((gx * 7 + gy * 3) % 5) * 10 });
   const BOMBS = [{ x: 145, y: 177 }, { x: 395, y: 115 }, { x: 270, y: 302 }, { x: 520, y: 302 }, { x: 20, y: 52 }].map((b, i) => ({ x: [145, 395, 270, 455, 82][i], y: [177, 115, 302, 425, 425][i] }));
@@ -37,8 +37,8 @@
     title: "Level 9 — De gegijzelde stad (39 jaar)",
     intro:
       "Je bent 39. De schurk heeft <strong>5 bommen</strong> in de stad verstopt. Ze gaan over <strong>75 seconden</strong> allemaal tegelijk af!<br>" +
-      "Vlieg over de daken (<strong>WASD</strong>) naar elke bom. Druk daar op <strong>SPATIE</strong> en toets de <strong>pijltjescode</strong> in die verschijnt. Een fout kost 3 seconden.<br>" +
-      "Handlangers bewaken de bommen: laserogen = <strong>muis vasthouden</strong>. Als je geraakt wordt tijdens het ontmantelen, moet je opnieuw beginnen.",
+      "Vlieg over de daken (<strong>WASD</strong>) naar elke bom. Druk daar op <strong>SPATIE</strong> en toets de <strong>pijltjescode</strong> in die verschijnt (4 pijltjes). Een fout kost 2 seconden.<br>" +
+      "Geen gevechten: het gaat alleen om de <strong>tijd</strong>. De rode pijl wijst naar de dichtstbijzijnde bom.",
 
     drawBackground(ctx, t) {
       drawCity(ctx, t);
@@ -46,22 +46,16 @@
 
     start(api) {
       this.api = api;
-      sx.setup(this, {});
-      const inp = sx.inputs(this);
-      this.onPointer = inp.onPointer;
-      this.onPointerMove = inp.onPointerMove;
-      this.failMsg = "De handlangers van de schurk hebben je uitgeschakeld.";
-      this.p = sx.newPlayer(W / 2, 240, "held", { hp: 7, laser: true });
+      sx.setup(this, { canBlock: false });
+      this.noShoot = true;
+      this.onPointer = (x, y) => (this.aim = { x, y });
+      this.onPointerMove = (x, y) => (this.aim = { x, y });
+      this.failMsg = "De bommen zijn afgegaan.";
+      this.p = sx.newPlayer(W / 2, 240, "held", { hp: 7, speed: 185 });
       this.aim = { x: W / 2, y: 120 };
       this.time = TIME;
       this.bombs = BOMBS.map((b) => ({ ...b, done: false }));
       this.defuse = null;
-      for (const b of this.bombs) {
-        sx.spawn(this, "thug", b.x + 30, b.y - 20);
-        sx.spawn(this, "thug", b.x - 30, b.y + 24);
-      }
-      this.reinforceT = 15000;
-      this.droneT = 6000;
     },
 
     onAction() {
@@ -71,9 +65,7 @@
       const b = this.bombs.find((q) => !q.done && Math.hypot(q.x - p.x, q.y - p.y) < 30);
       if (b) {
         this.defuse = { bomb: b, seq: Array.from({ length: SEQ }, () => G.pick(DIRS)), at: 0 };
-        return;
       }
-      sx.punch(this);
     },
 
     onDirection(dx, dy, repeat) {
@@ -103,34 +95,15 @@
     update(dt) {
       if (this.over) return;
       if (sx.updateWin(this, dt)) return;
-      const hpBefore = this.p.hp;
       // flying: no walls, frozen while defusing
       sx.updatePlayer(this, dt, { speedMul: this.defuse ? 0 : 1, flying: true });
-      sx.updateEnemies(this, dt);
-      sx.updateProjectiles(this, dt);
-      if (this.over) return;
-      if (this.defuse && this.p.hp < hpBefore) {
-        this.defuse = null;
-        sx.popup(this, "Geraakt! Opnieuw beginnen.", this.p.x, this.p.y - 60, "#ff8a3a");
-      }
+      this.popups = G.updatePopups(this.popups, dt);
       this.time -= dt;
       if (this.time <= 0) {
         this.over = true;
         G.fx.shake(14, 1200);
         this.api.fail("De bommen zijn afgegaan. De stad staat in brand...");
         return;
-      }
-      // more henchmen keep arriving
-      this.reinforceT -= dt;
-      if (this.reinforceT <= 0 && this.enemies.length < 6) {
-        this.reinforceT = 12000;
-        const b = G.pick(this.bombs.filter((q) => !q.done).length ? this.bombs.filter((q) => !q.done) : this.bombs);
-        sx.spawn(this, "thug", b.x + 40, b.y + 30);
-      }
-      this.droneT -= dt;
-      if (this.droneT <= 0 && this.enemies.filter((e) => e.flyer).length < 3) {
-        this.droneT = 9000;
-        sx.spawn(this, "drone", G.pick([30, W - 30]), 60);
       }
     },
 
@@ -152,6 +125,28 @@
         }
       }
       sx.renderCombat(ctx, this, t);
+      // arrow to the nearest bomb that is still ticking
+      const p = this.p;
+      const next = this.bombs.filter((q) => !q.done).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      if (next && !this.defuse && Math.hypot(next.x - p.x, next.y - p.y) > 50) {
+        const a = Math.atan2(next.y - p.y, next.x - p.x);
+        ctx.save();
+        ctx.translate(p.x + Math.cos(a) * 34, p.y - 16 + Math.sin(a) * 34);
+        ctx.rotate(a);
+        ctx.fillStyle = `rgba(255,60,60,${0.6 + 0.3 * Math.sin(t * 8)})`;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-6, -7);
+        ctx.lineTo(-6, 7);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (next && !this.defuse && Math.hypot(next.x - p.x, next.y - p.y) < 30) {
+        ctx.fillStyle = "#ffe080";
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SPATIE = ontmantelen", p.x, p.y - 46);
+      }
       if (this.defuse) {
         const df = this.defuse;
         ctx.fillStyle = "rgba(0,0,0,0.75)";

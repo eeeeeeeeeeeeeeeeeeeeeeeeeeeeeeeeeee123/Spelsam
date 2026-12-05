@@ -40,10 +40,11 @@
   }
 
   G.SIDE_LEVELS.held[10] = {
+    blockHint: true,
     title: "Level 10 — Eindduel: de mega-mech (40 jaar)",
     intro:
       "Je bent 40. De schurk is terug, in een <strong>gigantische mega-mech</strong>, en sloopt de stad. Laatste gevecht op het dak van de hoogste toren!<br>" +
-      "Sloop eerst de <strong>kanonarm</strong> en de <strong>raketarm</strong>. Daarna ligt de <strong>cockpit</strong> open, maar dan gebruikt de mech zijn <strong>vlammenwerper</strong>.<br>" +
+      "Sloop eerst de <strong>kanonarm</strong> en de <strong>raketarm</strong>. Daarna ligt de <strong>cockpit</strong> open, maar dan gebruikt de mech zijn <strong>vlammenwerper</strong>. Sloop de cockpit en de mech ontploft, met de schurk erin.<br>" +
       "Raketten landen op de rode cirkels. Laserogen = <strong>muis vasthouden</strong>, <strong>SPATIE</strong> = vuistslag.",
 
     drawBackground(ctx, t) {
@@ -93,12 +94,14 @@
       } else if (e === this.cockpit) {
         m.alive = false;
         m.flame = null;
-        this.phase = "pilot";
+        this.phase = "done";
         G.fx.shake(12, 800);
         for (let i = 0; i < 6; i++) this.booms.push({ x: m.x + (Math.random() - 0.5) * 120, y: m.y + (Math.random() - 0.5) * 80, r: 50, life: 600 + i * 80 });
-        this.pilot = sx.spawnRival(this, m.x, 240, "schurk", { hp: 26, name: "De Schurk", rate: 1.15 });
-        this.failMsg = "De schurk heeft je in een laatste gevecht verslagen.";
-        sx.popup(this, "De schurk springt uit zijn mech!", W / 2, 180, "#ff8a3a");
+        // the mech goes down with the villain in it: that is the end of the fight
+        this.missiles = [];
+        this.shots = [];
+        this.won = 3600;
+        sx.popup(this, "De mega-mech ontploft! De schurk is verslagen. De stad is gered!", W / 2, 180, "#6ee07a");
       } else if (e === this.pilot) {
         this.won = 3600;
         sx.popup(this, "De schurk is verslagen. De stad is gered!", W / 2, 180, "#6ee07a");
@@ -293,7 +296,7 @@
     },
 
     hud() {
-      return this.phase === "arms" ? "Sloop de armen" : this.phase === "cockpit" ? "Raak de cockpit" : "Versla de schurk";
+      return this.phase === "arms" ? "Sloop de armen" : this.phase === "cockpit" ? "Raak de cockpit" : "De stad is gered";
     },
   };
 })();

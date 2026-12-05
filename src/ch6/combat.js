@@ -154,6 +154,7 @@
     L.onPointer = inp.onPointer;
     L.onPointerMove = inp.onPointerMove;
     L.canBlock = true;
+    L.blockAll = false;
     L.meleeRange = 42;
     L.meleeArc = 1.15;
     L.punchDmg = o.punchDmg || 3;

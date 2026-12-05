@@ -54,6 +54,7 @@
   }
 
   G.SIDE_LEVELS.schurk[6] = {
+    blockHint: true,
     title: "Level 6 — Het doomsday-wapen (36 jaar)",
     intro:
       "Je bent 36. Diep in een <strong>militaire robotbasis</strong> ligt een <strong>doomsday-kern</strong>: genoeg energie om een hele stad stil te leggen.<br>" +

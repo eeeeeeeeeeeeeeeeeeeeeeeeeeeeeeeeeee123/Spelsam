@@ -62,6 +62,7 @@
     const foeSide = side === "held" ? "schurk" : "held";
     return {
       title: "Level 5 — Duel op de brug (35 jaar)",
+      blockHint: true,
       get intro() {
         return side === "held"
           ? "Je bent 35. Een <strong>superschurk</strong> terroriseert de stad en daagt je uit op de <strong>grote brug</strong>.<br>" +
@@ -81,9 +82,13 @@
         sx.setup(this, { walls: WALLS, arena: ARENA });
         Object.assign(this, sx.inputs(this));
         this.failMsg = side === "held" ? "De schurk was sterker. De stad is in gevaar." : "De held heeft je verslagen en afgevoerd.";
-        this.p = sx.newPlayer(60, ARENA.y + ARENA.h / 2, side, { hp: 8 });
+        // you hit hard here: stronger punches and blasts, more health
+        this.p = sx.newPlayer(60, ARENA.y + ARENA.h / 2, side, { hp: 12 });
+        this.p.blastDmg = 3;
+        this.punchDmg = 6;
+        this.meleeRange = 40;
         this.aim = { x: 400, y: 240 };
-        this.foe = sx.spawnRival(this, W - 60, ARENA.y + ARENA.h / 2, foeSide, { hp: 30, name: side === "held" ? "De Schurk" : "De Held", vanish: true, rate: 0.78 });
+        this.foe = sx.spawnRival(this, W - 60, ARENA.y + ARENA.h / 2, foeSide, { hp: 24, name: side === "held" ? "De Schurk" : "De Held", vanish: true, rate: 0.62 });
       },
 
       onEnemyDown(e) {

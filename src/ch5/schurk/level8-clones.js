@@ -37,6 +37,7 @@
   }
 
   G.SIDE_LEVELS.schurk[8] = {
+    blockHint: true,
     title: "Level 8 — Het kloonleger (38 jaar)",
     intro:
       "Je bent 38. Met de doomsday-kern heb je een <strong>kloonmachine</strong> gebouwd. Tijd voor een eigen leger!<br>" +

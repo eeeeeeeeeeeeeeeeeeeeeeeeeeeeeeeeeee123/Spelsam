@@ -6,7 +6,7 @@
   const HOLES = [[60, 112], [366, 418], [60, 112], null];
   const CELL = 30;
   const NCELL = Math.floor(BW / CELL);
-  const TIME = 100000;
+  const TIME = 40000;
   const NEED = 5;
   const TRUCK = { x: 474, y: 380 };
   const R = 11;
@@ -97,7 +97,7 @@
     intro:
       "Je bent 34. Een kantoortoren staat in lichterlaaie en er zitten nog <strong>6 mensen</strong> vast.<br>" +
       "Vlieg met <strong>pijltjes / WASD</strong>. Raak iemand aan om hem op te pakken en breng hem naar de <strong>brandweerwagen</strong> rechtsonder. Je kunt naar buiten via de kapotte gevel aan de rechterkant.<br>" +
-      "<strong>SPATIE</strong> = <strong>superadem</strong>: blaas het vuur uit in de richting waarin je kijkt. Vuur doet pijn. Red er minstens <strong>5</strong> voor de toren instort (100 s).",
+      "<strong>SPATIE</strong> = <strong>superadem</strong>: blaas het vuur uit in de richting waarin je kijkt. Vuur doet pijn. Red er minstens <strong>5</strong> voor de toren instort (40 s).",
 
     drawBackground(ctx, t) {
       drawBuilding(ctx, t, null);

@@ -35,6 +35,7 @@
   }
 
   G.SIDE_LEVELS.schurk[7] = {
+    blockHint: true,
     title: "Level 7 — Baron Duister (37 jaar)",
     intro:
       "Je bent 37. Een andere superschurk, <strong>Baron Duister</strong>, wil jouw doomsday-kern. Er kan maar één baas van de onderwereld zijn.<br>" +
