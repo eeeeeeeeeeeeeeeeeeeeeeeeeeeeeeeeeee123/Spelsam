@@ -43,7 +43,7 @@
           return (G.CAREERS[G.career] || G.CAREERS.soldaat).emoji;
         },
         get text() {
-          return `Je bent 30 en je carrière als ${(G.CAREERS[G.career] || G.CAREERS.soldaat).label} zit erop. Speel opnieuw om een andere carrière te kiezen!`;
+          return `Je bent 30 en je carrière als ${(G.CAREERS[G.career] || G.CAREERS.soldaat).label} zit erop. Tijd voor rust en lange wandelingen in de natuur... dacht je. (Speel opnieuw om een andere carrière te kiezen.)`;
         },
       },
     },
