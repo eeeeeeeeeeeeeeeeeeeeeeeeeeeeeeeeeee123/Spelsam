@@ -16,8 +16,8 @@ C = {
     # Dutch summer day with puffy clouds; tree line, church, polder
     "polder": dict(sun=(38, 215), clouds=dict(cover=0.50, base=1100, top=2300, dens=0.016, scale=1500), land="polder", haze=0.00004),
     "alpen": dict(sun=(34, 140), clouds=dict(cover=0.42, base=3300, top=4700, dens=0.020, scale=1900), land="alpen", haze=0.000014, alt=2000, eye=2000),
-    "hoog": dict(sun=(42, 130), clouds=dict(cover=0.47, base=1300, top=2100, dens=0.02, scale=1500), land=None, haze=0.00001, eye=30),
-    "storm": dict(sun=(24, 200), clouds=dict(cover=0.80, base=700, top=2600, dens=0.022, scale=2200), land="vlak", haze=0.00012, sunE=1.2, skyE=0.5),
+    "hoog": dict(sun=(44, 130), clouds=dict(cover=0.40, base=7600, top=8100, dens=0.0035, scale=2600), land=None, haze=0.00001, eye=30),
+    "storm": dict(sun=(24, 200), clouds=dict(cover=0.80, base=700, top=2600, dens=0.022, scale=2200), land="vlak", haze=0.00012, sunE=1.6, skyE=1.0),
     "canyon": dict(sun=(52, 160), clouds=dict(cover=0.40, base=2800, top=4000, dens=0.02, scale=1700), land="bos", haze=0.00003),
     "cross": dict(sun=(30, 235), clouds=dict(cover=0.55, base=1200, top=2500, dens=0.016, scale=1500), land="bos", haze=0.00005),
     "woestijn": dict(sun=(40, 150), clouds=dict(cover=0.30, base=5000, top=5400, dens=0.006, scale=2600), land="woestijn", haze=0.00003, dust=2.5),

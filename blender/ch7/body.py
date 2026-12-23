@@ -92,7 +92,7 @@ def hand(name, curl=(70, 85, 45), curls=None, spread=4, thumb=((-0.6, 0.75, -0.5
             return -0.0075 * (fbm(l * 46 + w, (x * 13 + u * 15) + w * 0.4, 3, 8, ridged=True) - 0.42) + 0.0012 * (fbm(l * 180, x * 180 + u * 90, 2) - 0.5)
 
         a = sl.mesh(0.0042, arm, "sleeve", noise=fold)
-        decimate(a, 0.5)
+        decimate(a, min(1, 3000 / len(a.data.polygons)))
         boxuv(a)
         parts.append(a)
         if m2:  # cuff with a strap
@@ -262,8 +262,8 @@ def person(name, pose=None, top="2b3a4f", legs="2b2f38", shoes="1c1a18", skin="l
     """A dressed adult, feet at z=0, facing +y. `split` = limbs that become child objects with
     their origin in the shoulder, so that the game can move them (armL, armR)."""
     P = {k: np.array(v, float) for k, v in {**STAND, **(pose or {})}.items()}
-    T_ = mat("top_" + top, hexc(top), 0.86, tex="fabric", uv=9.0)
-    B_ = mat("broek_" + legs, hexc(legs), 0.88, tex="fabric", uv=11.0)
+    T_ = mat("top_" + top, hexc(top), 0.86, tex="fabric", uv=22)
+    B_ = mat("broek_" + legs, hexc(legs), 0.88, tex="fabric", uv=22)
     S_ = mat("schoen_" + shoes, hexc(shoes), 0.55)
     H_ = mat("handschoen_" + gloves, hexc(gloves), 0.7, tex="leather", uv=4.0) if gloves else mat("huid_" + skin, hexc(SKIN[skin]), 0.52)
     SK = mat("huid_" + skin, hexc(SKIN[skin]), 0.52)

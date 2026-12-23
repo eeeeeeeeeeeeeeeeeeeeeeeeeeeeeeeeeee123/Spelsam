@@ -156,7 +156,7 @@ def bike(paint="a01a16", cross=False):
             secs = [[p + (0, 0, 0.045), p + (0, 0.010, 0.0), p + (0, 0, -0.050), p + (0, -0.004, -0.050), p + (0, 0.004, 0.0), p + (0, -0.004, 0.045)] for p in a]
             bars.append(loft(secs, PT, "guard", smooth=50))
         # hands
-        h = hand("hand", curl=(62, 78, 52), m=mat("handschoen", hexc("17181a"), 0.62, tex="leather", uv=5), m2=mat("handschoen2", hexc("26282b"), 0.75, tex="fabric", uv=9), armor=mat("kap", (0.012, 0.012, 0.013), 0.28),
+        h = hand("hand", curl=(62, 78, 52), m=mat("handschoen", hexc("17181a"), 0.62, tex="leather", uv=5), m2=mat("handschoen2", hexc("26282b"), 0.75, tex="fabric", uv=22), armor=mat("kap", (0.012, 0.012, 0.013), 0.28),
                  arm=mat("mouw", hexc("1e2023") if not cross else hexc("a01a16"), 0.72, tex="leather" if not cross else "fabric", uv=4 if not cross else 9), wrist=-24, thumb=((-0.55, 0.7, -0.6), (0.2, 0.75, -0.75), (0.75, 0.35, -0.6)), tris=6500)
         if x < 0:
             co = getco(h)
@@ -214,7 +214,7 @@ def bike(paint="a01a16", cross=False):
         bars.append(pl)
     # legs of the rider
     lg = Sdf(0.03)
-    J = mat("motorbroek", hexc("20242c") if not cross else hexc("a01a16"), 0.85, tex="fabric", uv=9)
+    J = mat("motorbroek", hexc("20242c") if not cross else hexc("a01a16"), 0.85, tex="fabric", uv=22)
     for x in (-1, 1):
         lg.cap((x * 0.10, -0.14, 0.83), (x * 0.205, 0.30, 0.875), 0.088, 0.066, k=0.02).cap((x * 0.205, 0.30, 0.875), (x * 0.22, 0.14, 0.42), 0.066, 0.052, k=0.02)
     kn = [(-0.205, 0.30, 0.875), (0.205, 0.30, 0.875)]

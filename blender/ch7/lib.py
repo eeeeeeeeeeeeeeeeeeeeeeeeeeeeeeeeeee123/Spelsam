@@ -645,6 +645,8 @@ def export(fname, obs=None):
         export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True,
         export_normals=True, export_tangents=False, export_apply=True, export_animations=False, export_image_format="AUTO",
     )
+    big = sorted(((len(o.data.polygons), o.name) for o in bpy.data.objects if o.type == "MESH" and (obs is None or o in obs)), reverse=True)
+    print("BIG", [f"{n}:{c}" for c, n in big[:9]])
     print("EXPORT", fname, os.path.getsize(p) // 1024, "KB", sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH"), "polys")
     return p
 
