@@ -198,16 +198,20 @@ def truck(name="truck", color="1e4a86", tarp="c8ccd0", logo="VAN DIJK TRANSPORT"
     tr.append(box((2.4, 0.08, 0.13), (0, y1 + 0.05, 0.62), bv=0.02, m=mat("streep_rood", hexc("b81a14"), 0.4)))
     tr.append(box((1.1, 9.8, 0.26), (0, -8.2, 1.02), m=B))
     tr.append(box((0.52, 0.02, 0.11), (0, y1 - 0.02, 0.98), m=mat("plaat_geel", hexc("e8b41c"), 0.4)))
-    return join(cab + tr, name)
+    # two objects that hinge at the fifth wheel; the origins are the front axle and the king pin
+    a, b = join(cab, name + "_trekker"), join(tr, name + "_oplegger")
+    a.data.transform(Matrix.Translation((0, 1.35, 0)))
+    b.data.transform(Matrix.Translation((0, 3.95, 0)))
+    return [a, b]
 
 
 if __name__ == "__main__":
     reset()
-    a = [car("auto1", "8c1f1c"), car("auto2", "d8dade"), car("auto3", "2a3c58"), car("bus1", "e8e6e0", "van"), truck("truck1"), truck("truck2", "a3201c", "e6d9b8", "BERGMANN LOGISTIK")]
+    a = [car("auto1", "8c1f1c"), car("auto2", "d8dade"), car("auto3", "2a3c58"), car("bus1", "e8e6e0", "van")] + truck("truck1") + truck("truck2", "a3201c", "e6d9b8", "BERGMANN LOGISTIK")
     bake_ao(a, dist=0.5, samples=16, strength=0.9, ground=0.0)
     print([(o.name, len(o.data.polygons)) for o in a])
     if "-s" in sys.argv:
-        for o, x, y, r in zip(a, (-5.5, -2.6, 0.2, 3.3, 7.5, 12), (0, 0.4, 0, 0, 0, 0), (0.5, 0.5, 3.6, 0.5, 0.45, 0.2)):
+        for o, x, y, r in zip(a, (-5.5, -2.6, 0.2, 3.3, 7.5, 7.5, 12, 12), (0, 0.4, 0, 0, 0, 0, 0, 0), (0.5, 0.5, 3.6, 0.5, 0.45, 0.45, 0.2, 0.2)):
             o.location = (x, y, 0)
             o.rotation_euler = (0, 0, r + math.pi)
         box((60, 60, 0.02), (0, 0, -0.02), m=mat("grond", (0.12, 0.12, 0.12), 0.9))

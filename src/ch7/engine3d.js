@@ -395,7 +395,7 @@
     const L = o.layers; // [{tex, uv, side}]
     const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: o.vc !== false });
     m.defines = { ...(m.defines || {}) };
-    hook(m, "terrain" + L.map((l) => l.tex + l.uv + (l.side ? "s" : "") + (l.far || "")).join() + (o.snowline || "") + (o.extra || ""), (s) => {
+    hook(m, "terrain" + L.map((l) => l.tex + l.uv + (l.side ? "s" : "") + (l.far || "")).join() + (o.weights || "") + (o.extra || ""), (s) => {
       L.forEach((l, i) => {
         s.uniforms["tc" + i] = { value: textures[l.tex].c };
         s.uniforms["tn" + i] = { value: textures[l.tex].n };
@@ -439,6 +439,7 @@ void ground(){
   ${o.extra || ""}
 }`,
         )
+        .replace("#include <lights_fragment_begin>", o.sv === false ? "#include <lights_fragment_begin>" : T.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_COLOR_ALPHA\n directLight.color *= vColor.a;\n#endif"))
         .replace("#include <map_fragment>", "ground(); diffuseColor.rgb *= gA * mix(1.0, 0.55, uWet);")
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(gR * mix(1.1, 0.35, uWet), 0.05, 1.0);")
         .replace("#include <normal_fragment_maps>", `normal = normalize(normal + mat3(viewMatrix) * gN * ${(o.bump ?? 1).toFixed(2)});`);

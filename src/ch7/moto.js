@@ -99,7 +99,7 @@
       this.t += dt;
       const v = this.v;
       const kmh = v * 3.6;
-      this.lean.rotation.z = -this.phi;
+      this.lean.rotation.z = -this.phi * 0.82;
       this.dive = c7.ease(this.dive, c7.clamp(-(this.acc || 0) * 0.0045, -0.05, 0.05), 7, dt);
       this.bump *= Math.exp(-dt * 7);
       const rough = (env.rough ?? 1) * Math.min(1, v / 12);
@@ -110,11 +110,11 @@
       const q = new T.Quaternion().setFromAxisAngle(this.axis, -c7.clamp(bar * 1.5, -0.55, 0.55));
       this.bars.quaternion.copy(this.barQ).premultiply(q);
       // the head stays more upright than the bike and looks into the bend
-      this.look = c7.ease(this.look, c7.clamp(this.yawRate * 0.32, -0.34, 0.34) + (env.look || 0), 3.5, dt);
+      this.look = c7.ease(this.look, c7.clamp(c7.clamp(this.yawRate * 0.26, -0.24, 0.24) + (env.look || 0), -0.38, 0.38), 3.5, dt);
       this.bob = c7.ease(this.bob, this.bump, 18, dt);
       this.head.position.set(this.eye[0] + this.phi * 0.05, this.eye[1] - this.bob * 0.09 - this.dive * 0.4 + vib * 0.4 + (env.up || 0), this.eye[2] + this.dive * 0.5 + (env.back || 0));
       this.pit = c7.ease(this.pit, env.pitch || 0, 8, dt);
-      this.head.rotation.set((this.o.look ?? -0.155) - this.dive * 0.7 + this.pit - this.bob * 0.05, -this.look, this.phi * 0.5, "YXZ");
+      this.head.rotation.set((this.o.look ?? -0.155) - this.dive * 0.7 + this.pit - this.bob * 0.05, -this.look, this.phi * 0.46, "YXZ");
       let gear = 1;
       while (gear < 6 && kmh > GEARS[gear]) gear++;
       this.gear = kmh < 1 ? 0 : gear;
