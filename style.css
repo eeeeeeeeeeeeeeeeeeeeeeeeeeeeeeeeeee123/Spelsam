@@ -424,3 +424,37 @@ button.link {
   padding: 8px 6px;
   font-size: 0.86rem;
 }
+
+.menu .chapters button.full {
+  grid-column: 1 / -1;
+}
+
+/* chapter 7: 3D picture under the (then transparent) game canvas, wide screen */
+#glCanvas {
+  background: #0a0b0d;
+  box-shadow: 0 0 0 2px #2c3670, 0 20px 40px rgba(0, 0, 0, 0.5);
+}
+
+body.wide #app {
+  max-width: min(1500px, calc((100vh - 130px) * 1.7778 + 20px));
+}
+
+body.wide #gameWrap {
+  max-width: min(1480px, calc((100vh - 130px) * 1.7778));
+  aspect-ratio: 16 / 9;
+}
+
+body.wide #gameCanvas {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* the world stays visible behind the menus of the 3D levels */
+body.wide .overlay {
+  background: linear-gradient(180deg, rgba(6, 6, 8, 0.72), rgba(6, 6, 8, 0.5));
+}
+
+body.wide .overlay p {
+  max-width: 620px;
+  text-shadow: 0 1px 3px #000;
+}

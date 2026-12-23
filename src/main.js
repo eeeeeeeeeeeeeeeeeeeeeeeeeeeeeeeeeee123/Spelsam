@@ -78,8 +78,18 @@
         },
         get text() {
           const w = G.WARRIORS[G.warrior] || G.WARRIORS.ridder;
-          return `Je bent 50 en als ${w.label.toLowerCase()} een levende legende. De tijdmachine haalt je terug naar huis... Speel opnieuw om een andere krijger te kiezen!`;
+          return `Je bent 50 en als ${w.label.toLowerCase()} een levende legende. De tijdmachine haalt je terug naar huis, naar de bank en de afwas... Speel opnieuw om een andere krijger te kiezen!`;
         },
+      },
+    },
+    {
+      name: "Hoofdstuk 7: Midlifecrisis (51–60 jaar)",
+      short: "H7",
+      levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G["c7level" + n]).filter(Boolean),
+      win: {
+        title: "Gefeliciteerd, 60 jaar! 🎂",
+        emoji: "🎂",
+        text: "Motor, parachute, haaien, woestijn, Kilimanjaro en een wingsuit: je hebt je midlifecrisis overleefd. Je familie is trots op je. En misschien, heel misschien, ga je nu eens rustig aan doen…",
       },
     },
   ];
@@ -87,7 +97,16 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   // the canvas has twice the pixels of the 540x450 game world, for sharp drawing
-  const SCALE = canvas.width / G.W;
+  let SCALE = canvas.width / G.W;
+  // chapter 7 is 3D and gets a wide screen; the 2D chapters keep their own size
+  function setWide(on) {
+    if (document.body.classList.contains("wide") === on) return;
+    document.body.classList.toggle("wide", on);
+    [G.W, G.H] = on ? [800, 450] : [540, 450];
+    canvas.width = G.W * 2;
+    canvas.height = G.H * 2;
+    SCALE = canvas.width / G.W;
+  }
   const confettiCanvas = document.getElementById("confettiCanvas");
   const confettiCtx = confettiCanvas.getContext("2d");
   const previewCanvas = document.getElementById("previewCanvas");
@@ -219,6 +238,7 @@
 
   function showHome() {
     mode = "home";
+    if (level().is3d) chapter = levelIndex = 0; // no 3D world behind the menu
     stopConfetti();
     showScreen("home");
   }
@@ -279,14 +299,30 @@
     $("progress").textContent = mode === "playing" || mode === "failed" ? level().hud() : "";
   }
 
+  // The 3D levels draw their own world under this canvas, which then only holds the HUD.
+  function frame3d(dt, t) {
+    if (mode === "playing") level().update(dt, t);
+    if (mode === "playing" || mode === "failed" || mode === "gameover") level().render(ctx, t);
+    else level().drawBackground(ctx, t);
+  }
+
   function frame(now) {
     // never negative: the first frame after a click can carry an older timestamp than the click
     const dt = Math.max(0, Math.min(50, now - lastTime));
     lastTime = now;
     const t = now / 1000;
+    const is3d = !!level().is3d;
+    setWide(is3d);
+    G.c7?.stage(is3d);
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
+    if (is3d) {
+      frame3d(dt, t);
+      renderHud();
+      requestAnimationFrame(frame);
+      return;
+    }
     G.fx.frameStart();
 
     if (mode === "playing") {
@@ -497,6 +533,7 @@
   onButton("chapter4Btn", () => startChapter(3));
   onButton("chapter5Btn", () => startChapter(4));
   onButton("chapter6Btn", () => startChapter(5));
+  onButton("chapter7Btn", () => startChapter(6));
   onButton("appearanceBtn", showCreator);
   onButton("creatorDoneBtn", () => {
     G.setAppearance(draft);
