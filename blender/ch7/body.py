@@ -25,7 +25,7 @@ def ry(a):
 
 
 def hand(name, curl=(70, 85, 45), curls=None, spread=4, thumb=((-0.6, 0.75, -0.55), (0.35, 0.8, -0.65), (0.75, 0.45, -0.6)), fat=1.03, m=None, m2=None,
-         armor=None, cuff=0.10, res=0.0017, tris=5200, wrist=0.0, arm=None, armlen=0.30):
+         armor=None, cuff=0.10, res=0.0017, tris=5200, wrist=0.0, arm=None, armlen=0.30, armdir=None):
     """A right hand: palm down, fingers along +y, thumb on -x. Angles in degrees.
     m = glove or skin, m2 = palm/finger pads, armor = knuckle guard, arm = sleeve material."""
     s = Sdf(0.008)
@@ -61,6 +61,8 @@ def hand(name, curl=(70, 85, 45), curls=None, spread=4, thumb=((-0.6, 0.75, -0.5
     W = rx(math.radians(wrist))
     w0 = np.array((0.0, -0.030, -0.002))
     w1 = w0 + W @ np.array((0, -0.055, 0))
+    if armdir is not None:  # the wrist also bends sideways
+        w1 = w0 + np.array(armdir, float) / np.linalg.norm(armdir) * 0.050
     s.cap(w0, w1, 0.026 * fat, 0.027 * fat, k=0.02)
     ob = s.mesh(res, m, name, smooth=2)
     decimate(ob, min(1, tris / max(1, len(ob.data.polygons))))
@@ -83,6 +85,8 @@ def hand(name, curl=(70, 85, 45), curls=None, spread=4, thumb=((-0.6, 0.75, -0.5
         L = armlen
         d = W @ np.array((0, -1, 0))
         up = W @ np.array((0, 0, 1))
+        if armdir is not None:
+            d = np.array(armdir, float) / np.linalg.norm(armdir)
         sl = Sdf(0.012)
         c0 = w1 - d * 0.012
         sl.cap(c0, c0 + d * L * 0.5, 0.036, 0.047).cap(c0 + d * L * 0.5, c0 + d * L, 0.047, 0.056)
@@ -306,10 +310,20 @@ def person(name, pose=None, top="2b3a4f", legs="2b2f38", shoes="1c1a18", skin="l
         ar.append(simple_hand(P["wr" + sd], P["el" + sd], H_, fist))
         arms[sd] = ar
     l = Sdf(0.03)
+    lsplit = [sd for sd in "LR" if "leg" + sd in split]
     for sd in "LR":
+        if sd in lsplit:
+            continue
         l.cap(P["hip" + sd], P["kn" + sd], 0.088 * f, 0.062, k=0.03).cap(P["kn" + sd], P["an" + sd] + (0, 0, 0.01), 0.060, 0.049, k=0.03)
     l.ell(P["pelvis"] - (0, 0, 0.02), (0.140 * f, 0.105 * f, 0.09), k=0.05)
     body.append(("l", l.mesh(res, B_, "legs", noise=folds((P["knL"], P["knR"], P["anL"] + (0, 0, 0.05), P["anR"] + (0, 0, 0.05), P["pelvis"]), 0.008))))
+    legs_ = {}
+    for sd in lsplit:  # loose legs, so that somebody can walk
+        q = Sdf(0.03).cap(P["hip" + sd], P["kn" + sd], 0.088 * f, 0.062, k=0.03).cap(P["kn" + sd], P["an" + sd] + (0, 0, 0.01), 0.060, 0.049, k=0.03)
+        o = q.mesh(res, B_, "leg", noise=folds((P["kn" + sd], P["an" + sd] + (0, 0, 0.05)), 0.008))
+        decimate(o, 0.42)
+        boxuv(o)
+        legs_[sd] = [o]
     out = []
     for _, o in body:
         decimate(o, 0.42)
@@ -324,7 +338,7 @@ def person(name, pose=None, top="2b3a4f", legs="2b2f38", shoes="1c1a18", skin="l
         s.sub(an + (0, 0.05, -0.19), (0.5, 0.5, 0.102), k=0.006)
         o = s.mesh(0.0085, S_, "shoe")
         decimate(o, 0.5)
-        out.append(o)
+        (legs_[sd] if sd in legs_ else out).append(o)
     hd = head("head", skin=skin, female=female, **(headkw or {}))
     if helm:
         hd += helmet(helm)
@@ -370,6 +384,13 @@ def person(name, pose=None, top="2b3a4f", legs="2b2f38", shoes="1c1a18", skin="l
             kids.append(o)
         else:
             out += arms[sd]
+    for sd, q in legs_.items():
+        o = join(q, f"{name}_leg{sd}")
+        piv = P["hip" + sd]
+        setco(o, getco(o) - piv)
+        o.location = piv * scale
+        o.data.transform(Matrix.Scale(scale, 4))
+        kids.append(o)
     ob = join(out, name)
     if len(ob.data.polygons) > tris:
         decimate(ob, tris / len(ob.data.polygons))
