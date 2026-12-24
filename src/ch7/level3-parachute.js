@@ -11,6 +11,7 @@
     intro: `De motor went, dus nu wil je <b>hoger</b>. Veel hoger: je springt uit een vliegtuig op 4000 meter.<br>
       Vrije val: <b>← → ↑ ↓</b> om door de oranje rookringen te vallen, die brengen je boven het landingsveld.<br>
       Trek je parachute met <b>spatie</b> tussen <b>1500 en 700 meter</b>. Stuur daarna met <b>← →</b> naar de roos en druk vlak boven de grond op <b>spatie</b> om af te remmen.`,
+    next: "c7level4",
     needs: { tex: ["grass", "leather", "fabric", "bark"], packs: ["level3", "flora", "cars"], sky: "hoog" },
     fov: 74,
     near: 0.05,
@@ -164,7 +165,16 @@
 
     reset(S) {
       const T = c7.T;
-      Object.assign(S, { phase: "plane", pos: new T.Vector3(-640, TOP, 190), vel: new T.Vector3(48, 0, 0), yaw: -Math.PI / 2, rings: 0, ring: 0, pt: 0, open: 0, twist: 0, tw: 0, turn: 0, roll: 0, pitch: 0, lastKey: 0, green: 0, landed: false, wind: [2.6, 0.6], flare: 0, spd: 1 });
+      Object.assign(S, { phase: "plane", pos: new T.Vector3(-640, TOP, 190), vel: new T.Vector3(48, 0, 0), yaw: -Math.PI / 2, rings: 0, ring: 0, pt: 0, open: 0, twist: 0, tw: 0, turn: 0, roll: 0, pitch: 0, lastKey: 0, green: 0, landed: false, wind: [1.8, 0.4], flare: 0, spd: 1 });
+      Object.assign(S, { said: 0, flSaid: 0, fl: 0, up: 0, pull: 0, white: 0, flat: 0, tw: 0 });
+      S.chute.children.forEach((c) => (c.visible = true));
+      S.sail.rotation.set(0, 0, 0);
+      S.armR.visible = S.armL.visible = true;
+      S.pals.forEach((p) => {
+        p.open = 0;
+        p.ch.visible = false;
+        p.o.rotation.set(0, 0, 0);
+      });
       S.smoke.clear();
       S.gates = [];
       let x = -560;
@@ -372,8 +382,15 @@
         const fast = iy > 0 ? 1 : 0;
         const slow = iy < 0 ? 1 : 0;
         S.fl = c7.ease(S.fl || 0, S.flare ? 1 : 0, 3.5, dt);
-        const fw = (13 + fast * 5 - slow * 5) * (1 - S.fl * 0.75);
+        const fw0 = (13 + fast * 5 - slow * 5) * (1 - S.fl * 0.75);
         const sink = (10.4 + fast * 9 - slow * 2 + Math.abs(S.turn) * 3.2) * (1 - S.fl * 0.8);
+        // hands off: the canopy turns towards the target by itself, and slows down above it
+        const d0 = Math.hypot(p.x, p.z);
+        if (!ix && d0 > 12) {
+          const e = Math.atan2(p.x, p.z) - S.yaw;
+          S.yaw += c7.clamp(Math.atan2(Math.sin(e), Math.cos(e)), -0.6, 0.6) * 0.75 * dt;
+        }
+        const fw = fw0 * (p.y < 120 ? c7.clamp(d0 / 26, 0.3, 1) : 1);
         const hx = -Math.sin(S.yaw);
         const hz = -Math.cos(S.yaw);
         v.x = c7.ease(v.x, hx * fw + S.wind[0], 2, dt);
@@ -463,11 +480,11 @@
       S.shake = S.hard ? 1.6 : 0.4;
       S.dist = d;
       const m = Math.round(d);
-      if (d > 32) {
+      if (d > 60) {
         c7.hud.say("Mis…", `${m} meter naast de roos`, 2400, "#ff8a7a");
-        G.c7level3.lose(d > 260 ? `Je landde ${m} meter verderop, midden tussen de koeien. Zorg dat je onder je parachute naar de rood-witte roos blijft sturen.` : `Net niet: ${m} meter naast de roos (30 mag). Stuur wat eerder naar het midden.`, 2.2);
+        G.c7level3.lose(d > 260 ? `Je landde ${m} meter verderop, midden tussen de koeien. Zorg dat je onder je parachute naar de rood-witte roos blijft sturen.` : `Net niet: ${m} meter naast de roos (60 mag). Stuur wat eerder naar het midden.`, 2.2);
       } else {
-        c7.hud.say(d < 7 ? "IN DE ROOS!" : "Geland!", `${m} meter van het midden · ${S.rings} van ${RINGS} ringen${S.hard ? " · au, je knieën" : ""}`, 3600, "#ffd873");
+        c7.hud.say(d < 9 ? "IN DE ROOS!" : "Geland!", `${m} meter van het midden · ${S.rings} van ${RINGS} ringen${S.hard ? " · au, je knieën" : ""}`, 3600, "#ffd873");
         G.c7level3.win(3.6);
       }
     },

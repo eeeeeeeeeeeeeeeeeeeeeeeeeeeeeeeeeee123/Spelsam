@@ -26,6 +26,13 @@
       });
     return scripts[url];
   }
+  // an asset pack: the script tag is not kept, so a dropped pack can simply be loaded again
+  async function asset(name) {
+    const url = `assets/ch7/${name}.js`;
+    await script(url);
+    delete scripts[url];
+    document.head.querySelectorAll("script").forEach((x) => x.src.includes(url) && x.remove());
+  }
   const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
   let T = null; // three.js
@@ -246,7 +253,7 @@
   }
   async function loadTexture(name) {
     if (textures[name]) return;
-    await script(`assets/ch7/tex_${name}.js`);
+    await asset(`tex_${name}`);
     const p = packs["tex_" + name];
     const out = {};
     for (const k of Object.keys(p.img)) {
@@ -262,7 +269,7 @@
   }
   async function loadModels(name) {
     if (models[name]) return;
-    await script(`assets/ch7/${name}.js`);
+    await asset(name);
     const p = packs[name];
     const out = { json: p.json || {}, img: {}, obj: {} };
     for (const k of Object.keys(p.img || {})) {
@@ -626,7 +633,7 @@ void ground(){
     sc.fog = new T.FogExp2(0, o.density || 0.0006);
     sc.fog.color.setRGB(...fc, T.LinearSRGBColorSpace);
     fogChunks(v, o.glow || j.glow || [0.2, 0.15, 0.1], o.falloff || 0, o.base || 0);
-    post.u.expo.value = o.expo ?? 1;
+    post.u.expo.value = S.expo = o.expo ?? 1;
     return S;
   };
   // haze that gets warmer towards the sun and thinner higher up
@@ -970,9 +977,33 @@ void ground(){
       free(current.S);
       current.S = null;
       current = null;
-      for (const k of Object.keys(models)) if (k !== "common") drop(k);
+      tidy({});
     }
   };
+  // throws away what the next level does not use, to keep the memory of the graphics card free
+  function tidy(need) {
+    const keep = new Set(["common", ...(need.packs || []), "sky_" + need.sky]);
+    for (const k of Object.keys(models)) if (!keep.has(k)) drop(k);
+    for (const k of Object.keys(textures))
+      if (!(need.tex || []).includes(k)) {
+        Object.values(textures[k]).forEach((t) => t.dispose());
+        delete textures[k];
+      }
+    seen.clear();
+  }
+  // the browser fetches the files of the next level while you play this one
+  function ahead(def) {
+    if (!def || location.protocol === "file:") return;
+    const n = def.needs || {};
+    for (const f of [...(n.tex || []).map((x) => "tex_" + x), ...(n.packs || []), "sky_" + n.sky]) {
+      if (models[f] || textures[f.slice(4)]) continue;
+      const l = document.createElement("link");
+      l.rel = "prefetch";
+      l.as = "script";
+      l.href = `assets/ch7/${f}.js${VER}`;
+      document.head.appendChild(l);
+    }
+  }
   function drop(k) {
     const m = models[k];
     m.scene?.traverse((o) => o.geometry?.dispose());
@@ -1013,14 +1044,23 @@ void ground(){
           current.S = null;
         }
         current = L;
+        tidy(need);
         make();
         done = total;
         state = "ready";
+        ahead(d.next && G[d.next]?.def);
       } catch (e) {
         console.error(e);
         error = e.message;
         state = "error";
       }
+    }
+    function clean() {
+      const u = post.u;
+      Object.entries({ sat: 1.12, contrast: 1.08, vig: 0.35, rush: 0, water: 0, drops: 0, tunnel: 0, dizzy: 0, fade: 0, bloom: 0.12, expo: L.S?.expo ?? 1 }).forEach(([k, v]) => (u[k].value = v));
+      u.tint.value.set(1, 1, 1);
+      u.flash.value.w = 0;
+      c7.U.wet.value = 0;
     }
     function make() {
       free(L.S);
@@ -1029,11 +1069,7 @@ void ground(){
       S.cam = new T.PerspectiveCamera(d.fov || 72, 16 / 9, d.near || 0.06, d.far || 9000);
       S.scene.add(S.cam);
       S.track = (x) => (S.own.push(x), x);
-      const u = post.u;
-      Object.entries({ sat: 1.12, contrast: 1.08, vig: 0.35, rush: 0, water: 0, drops: 0, tunnel: 0, dizzy: 0, fade: 0, bloom: 0.12, expo: 1 }).forEach(([k, v]) => (u[k].value = v));
-      u.tint.value.set(1, 1, 1);
-      u.flash.value.w = 0;
-      c7.U.wet.value = 0;
+      clean();
       d.build(S);
       S.shake = 0;
     }
@@ -1051,7 +1087,8 @@ void ground(){
       draw(S.scene, cam);
       cam.quaternion.copy(old);
     }
-    function loading(ctx, t) {
+    function loading(ctx, t, low) {
+      const y = low ? G.H - 40 : G.H / 2;
       ctx.fillStyle = "#0a0b0d";
       ctx.fillRect(0, 0, G.W, G.H);
       if (state === "error") {
@@ -1059,11 +1096,11 @@ void ground(){
         H.text(ctx, error, G.W / 2, G.H / 2 + 10, 12, "#ddd", "center", 500);
         return;
       }
-      H.text(ctx, "3D-wereld laden…", G.W / 2, G.H / 2 - 14, 20, "#e8e4dc");
+      H.text(ctx, "3D-wereld laden…", G.W / 2, y - 6, low ? 14 : 20, "#e8e4dc");
       ctx.fillStyle = "rgba(255,255,255,0.15)";
-      ctx.fillRect(G.W / 2 - 130, G.H / 2 + 6, 260, 6);
+      ctx.fillRect(G.W / 2 - 130, y + 6, 260, 6);
       ctx.fillStyle = "#c9a46a";
-      ctx.fillRect(G.W / 2 - 130, G.H / 2 + 6, (260 * done) / total, 6);
+      ctx.fillRect(G.W / 2 - 130, y + 6, (260 * done) / total, 6);
     }
     let last = 0;
     const wake = () => {
@@ -1072,12 +1109,12 @@ void ground(){
     };
     L.drawBackground = (ctx, t) => {
       wake();
-      if (state !== "ready" || !L.S) return loading(ctx, t);
+      if (state !== "ready" || !L.S) return loading(ctx, t, true);
       const dt = Math.min(0.05, Math.max(0, t - last));
       last = t;
       c7.U.time.value = t;
       if (begun) {
-        make();
+        again();
         begun = false;
       }
       L.S.t += dt;
@@ -1092,8 +1129,16 @@ void ground(){
       wake();
       L.pending = true;
     };
+    // levels that can put everything back themselves do not have to be built again
+    const again = () => {
+      if (!d.reset) return make();
+      clean();
+      L.S.shake = 0;
+      L.S.ended = null;
+      d.reset(L.S);
+    };
     const begin = () => {
-      if (begun) make();
+      if (begun) again();
       begun = true;
       L.pending = false;
       L.S.ended = null;

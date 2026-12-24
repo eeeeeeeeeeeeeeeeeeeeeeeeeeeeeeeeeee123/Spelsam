@@ -253,7 +253,10 @@
       this.psi += (w - k * ds) * dt;
       // a rider always wants to go along the road again
       this.psi *= Math.exp(-dt * (inp.steer ? 0.1 : env.settle ?? 0.9));
-      this.psi = c7.clamp(this.psi, -0.7, 0.7);
+      // hands off the bars: drift back to your own lane
+      if (!inp.steer && env.lane !== undefined && b.v > 2) this.psi = c7.ease(this.psi, c7.clamp((env.lane - this.d) * (env.keep ?? 0.05), -0.12, 0.12), 1.8, dt);
+      const mp = env.maxPsi ?? 0.7;
+      this.psi = c7.clamp(this.psi, -mp, mp);
       this.k = k;
       return this;
     }

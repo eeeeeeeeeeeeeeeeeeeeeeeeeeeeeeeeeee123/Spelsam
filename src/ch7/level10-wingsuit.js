@@ -154,7 +154,9 @@
     },
 
     reset(S) {
-      Object.assign(S, { phase: "edge", p: S.start.clone(), v: 0, yaw: 0, gam: 0, bank: 0, lives: LIVES, back: 0, gate: 0, got: 0, said: {}, open: 0, vy: 0, turn: 0, flare: 0, fl2: 0, blow: 0, out: 0, puff: 0, ft: 0, up: 0, cakeT: 0, end: 0 });
+      Object.assign(S, { phase: "edge", p: S.start.clone(), v: 0, yaw: 0, gam: 0, bank: 0, lives: LIVES, back: 0, gate: 0, got: 0, said: {}, open: 0, vy: 0, turn: 0, flare: 0, fl2: 0, blow: 0, out: 0, puff: 0, ft: 0, up: 0, cakeT: 0, end: 0, low: false, blew: 0, run: 0 });
+      S.wind.U.a.value = 0.2;
+      S.eagle.visible = false;
       S.gates.forEach((g) => (g.m.visible = true));
       S.fl.forEach((f) => (f.visible = true));
       S.chute.visible = false;
@@ -397,6 +399,10 @@
         const slow = iy < 0 ? 1 : 0;
         const sink = (8 + fast * 7 - slow * 2.4 + Math.abs(S.turn) * 2.6) * (1 - S.fl2 * 0.8);
         S.v = c7.ease(S.v, (13 + fast * 4 - slow * 4) * (1 - S.fl2 * 0.75), 1.5, dt);
+        if (!ix && k > 0.9) {
+          const e = Math.atan2(-(S.goal.x - p.x), -(S.goal.z - p.z)) - S.yaw;
+          S.yaw += c7.clamp(Math.atan2(Math.sin(e), Math.cos(e)), -0.6, 0.6) * 0.6 * dt;
+        }
         S.vy = c7.ease(S.vy, -sink, 1.6, dt);
         p.x -= Math.sin(S.yaw) * S.v * dt;
         p.z -= Math.cos(S.yaw) * S.v * dt;

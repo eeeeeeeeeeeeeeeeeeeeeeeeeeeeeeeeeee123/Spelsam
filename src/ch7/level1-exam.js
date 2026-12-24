@@ -9,6 +9,7 @@
     intro: `Je bent terug uit de tijdmachine, je bent 51 en je verveelt je <b>kapot</b>. Dus koop je stiekem een motor. Eén probleempje: je moet nog je rijbewijs halen.<br>
       <b>↑</b> gas · <b>↓</b> remmen · <b>← →</b> sturen. Volg de <b>blauwe lijn</b>: slalom, plank, bocht, noodstop, en stop in het gele vak.<br>
       De examinator is streng: bij <b>3 fouten</b> ben je gezakt.`,
+    next: "c7level2",
     needs: { tex: ["asphalt", "grass", "leather", "fabric", "bark", "concrete", "wood"], packs: ["bike", "level1", "flora", "cars"], sky: "polder" },
     fov: 66,
 
@@ -94,7 +95,7 @@
 
       // the course
       S.cones = [];
-      const cone = (x, z, slalom = -1) => S.cones.push({ m: add("kegel", x, z, R() * 6), x, z, slalom, hit: 0, vx: 0, vz: 0, spin: 0 });
+      const cone = (x, z, slalom = -1) => S.cones.push({ m: add("kegel", x, z, R() * 6), x, z, x0: x, z0: z, slalom, hit: 0, vx: 0, vz: 0, spin: 0 });
       CONES.forEach((z, i) => cone(9, z, i));
       // cones along the outside of the turn and the emergency lane
       for (let i = 0; i <= 12; i++) {
@@ -123,6 +124,19 @@
       S.dust = new c7.Particles(S, { max: 120, img: c7.pack("common").img.sprites, grid: 4 });
       S.pos = { x: 9, z: 65.5, yaw: 0 };
       this.idle(0, S, 0);
+    },
+
+    reset(S) {
+      S.pos = { x: 9, z: 65.5, yaw: 0 };
+      S.past = false;
+      S.h = S.ri = 0;
+      Object.assign(S.bike, { v: 0, phi: 0, steer: 0, yawRate: 0, look: 0 });
+      for (const c of S.cones) {
+        Object.assign(c, { x: c.x0, z: c.z0, hit: 0, vx: 0, vz: 0, spin: 0 });
+        c.m.position.set(c.x0, 0, c.z0);
+        c.m.rotation.set(0, 0, 0);
+      }
+      S.dust.clear();
     },
 
     begin(S) {
@@ -171,9 +185,23 @@
       const slalom = p.x > 0 && p.z > 0;
       const plank = p.x > 0 && p.z < -3.6 && p.z > -14.6;
       const turn = p.z < -28;
-      const vmax = slalom ? 6.0 : plank ? 5.5 : turn ? 8.0 : p.x > 0 ? 7.5 : 15.6;
+      const vmax = slalom ? 4.9 : plank ? 5.5 : turn ? 8.0 : p.x > 0 ? 7.5 : 15.6;
       const w = b.step(dt, inp, { vmax, acc: p.x < 0 ? 6.4 : 4.2, grip: 1.1, minR: 3.0, quick: 7, maxLean: 0.62 });
       p.yaw -= w * dt;
+      // the instructor's advice in your ear: the bike likes to follow the blue line
+      if (b.v > 0.5 && S.phase < 4) {
+        const R = S.route;
+        let bi = S.ri || 0;
+        let bd = 1e9;
+        for (let i = Math.max(0, (S.ri || 0) - 4); i < Math.min((S.ri || 0) + 40, R.length / 2); i++) {
+          const d = Math.hypot(R[i * 2] - p.x, R[i * 2 + 1] - p.z);
+          if (d < bd) [bd, bi] = [d, i];
+        }
+        S.ri = bi;
+        const k = Math.min(R.length / 2 - 1, bi + 5);
+        const e = Math.atan2(-(R[k * 2] - p.x), -(R[k * 2 + 1] - p.z)) - p.yaw;
+        if (bd < 4) p.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, b.v / 3) * (inp.steer ? 0.8 : 1.7) * dt;
+      }
       const fx = -Math.sin(p.yaw);
       const fz = -Math.cos(p.yaw);
       const z0 = p.z;
@@ -191,7 +219,7 @@
           // nearest distance of the wheels (front and back) to the cone
           let d = 9;
           for (const o of [0.75, 0.1, -0.6]) d = Math.min(d, Math.hypot(p.x + fx * o - c.x, p.z + fz * o - c.z));
-          if (d < 0.22 && b.v > 0.4) {
+          if (d < 0.19 && b.v > 0.4) {
             c.hit = 1;
             c.vx = fx * b.v * 0.9 + (c.x - p.x) * 3;
             c.vz = fz * b.v * 0.9;

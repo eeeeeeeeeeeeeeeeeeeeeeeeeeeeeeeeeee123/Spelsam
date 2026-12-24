@@ -3,13 +3,14 @@
   const c7 = G.c7;
   const LANE = 1.85;
   const EDGE = 3.8;
-  const LIVES = 3;
+  const LIVES = 4;
 
   G.c7level2 = c7.level({
     title: "Level 2: De bergpas (52 jaar)",
     intro: `Rijbewijs op zak! Tegen je familie zeg je dat je "even een blokje om" gaat. Naar de <b>Alpen</b>.<br>
       <b>↑</b> gas · <b>↓</b> remmen · <b>← →</b> sturen. Rem <b>vóór</b> de haarspeldbocht en blijf rechts: de vrachtwagens nemen de bocht ruim.<br>
-      In de bochten staat geen vangrail. Drie keer vallen = einde rit. Haal de top!`,
+      In de bochten staat geen vangrail. Vier keer onderuit = einde rit. Haal de top!`,
+    next: "c7level3",
     needs: { tex: ["asphalt", "grass", "meadow", "rock", "gravel", "snow", "leather", "fabric", "bark", "concrete", "wood"], packs: ["bike", "level2", "flora", "cars"], sky: "alpen" },
     fov: 66,
     far: 9000,
@@ -175,21 +176,35 @@
       car("auto2", 560, -1, 13);
       car("truck2", 900, -1, 8.5);
       car("auto1", 1150, -1, 13);
-      car("bus1", 420, 1, 8.5);
-      car("truck1", 1500, -1, 8.5);
+      car("bus1", 420, 1, 10.5);
       car("auto3", 1900, -1, 13);
       car("truck2", 2150, -1, 8.5);
-      car("bus1", 1560, 1, 8.5);
+      car("bus1", 1560, 1, 10.5);
       S.R = R;
       S.cars.forEach((c) => {
         c.dAt = (s) => {
           // lorries need the whole bend
           const k = path.curv(s);
-          return c.d + (c.b ? c7.smooth(0.02, 0.06, Math.abs(k)) * 1.15 : 0);
+          return c.d + (c.b ? c7.smooth(0.02, 0.06, Math.abs(k)) * 0.75 : 0);
         };
         c.place(c.dAt);
       });
+      S.cars.forEach((c) => (c.s0 = c.s));
       this.idle(0, S, 0);
+    },
+
+    reset(S) {
+      Object.assign(S.r, { s: 30, d: LANE, psi: 0 });
+      Object.assign(S.bike, { v: 0, phi: 0, steer: 0, yawRate: 0, look: 0 });
+      S.bike.tilt.rotation.set(0, 0, 0);
+      S.bike.lean.rotation.set(0, 0, 0);
+      S.cam.rotation.set(0, 0, 0);
+      S.cars.forEach((c) => {
+        c.s = c.s0;
+        c.horn = c.wait = c.told = 0;
+      });
+      S.cowSaid = 0;
+      S.fx.clear();
     },
 
     begin(S) {
@@ -223,10 +238,24 @@
         if (k > 0.03) v = Math.min(v, c.b ? 5.5 : 8);
         // cars going up do not drive into you from behind
         if (c.dir > 0 && S.r.s > c.s && S.r.s - c.s < 12 && Math.abs(S.r.d - c.d) < 2) v = 0;
+        if (c.dir > 0) {
+          // slow campers move over when you have been behind them for a moment
+          const near = c.s > S.r.s - 6 && c.s - S.r.s < 24;
+          c.wait = near ? (c.wait || 0) + dt : Math.max(0, (c.wait || 0) - dt * 0.4);
+          const aside = c.wait > 1;
+          if (aside && near) v = Math.min(v, 5);
+          if (aside && !c.told && near) {
+            c.told = 1;
+            c7.hud.say("De camper gaat opzij", "Haal maar in", 1700, "#a9e59a");
+          }
+          c.d = c7.ease(c.d, aside ? 3.7 : LANE, 1.2, dt);
+          if (c.s > S.end - 20) c.s = -200;
+        }
+        // oncoming traffic makes room when you are on the wrong side
+        if (c.dir < 0) c.d = c7.ease(c.d, S.r.d < 1.1 && Math.abs(c.s - S.r.s) < 60 ? -2.85 : -LANE - 0.05, 2.2, dt);
         c.v = c7.ease(c.v, v, 1.5, dt);
         c.s += c.v * c.dir * dt;
-        if (c.dir < 0 && (c.s < S.r.s - 80 || c.s < 25)) c.s = Math.min(S.path.len - 20, S.r.s + 420 + S.R() * 260);
-        if (c.dir > 0 && c.s > S.end - 20) c.s = -200;
+        if (c.dir < 0 && (c.s < S.r.s - 80 || c.s < 25)) c.s = Math.min(S.path.len - 20, S.r.s + 560 + S.R() * 480);
         // no two vehicles inside each other
         for (const o of S.cars) if (o !== c && o.dir === c.dir && c.dir < 0 && c.s > o.s && c.s - o.s < 22) c.s += dt * 12;
         c.place(c.dAt);
@@ -257,7 +286,8 @@
       const k0 = S.path.curv(r.s);
       const slope = S.path.at(r.s, 0, r.q).pitch;
       const off = Math.abs(r.d) > EDGE;
-      r.step(dt, inp, { vmax: off ? 9 : 27, acc: 5.2, stop: 9.5, assist: 0.62, grip: off ? 0.75 : 1.0, slope: slope * 0.4, maxLean: 0.7, minR: 5, quick: 5.5 });
+      const bend = S.bends.some((x) => r.s > x.a - 14 && r.s < x.b);
+      r.step(dt, inp, { lane: S.cars.some((c) => c.dir > 0 && c.wait > 1 && c.s > r.s - 8 && c.s - r.s < 30) ? 0.9 : LANE, keep: 0.06, maxPsi: 0.24, vmax: off ? 9 : bend ? 13.5 : 26, acc: 5.2, stop: 9.5, assist: 0.8, grip: off ? 0.75 : 1.1, slope: slope * 0.4, maxLean: 0.58, minR: 5, quick: 5.5 });
       // barrier, rock wall or nothing at all
       const side = Math.sign(r.d);
       const rail = (S.railSide[Math.round(r.s / 4)] || 0) & (side > 0 ? 1 : 2);
@@ -274,10 +304,10 @@
           b.v = Math.max(3, b.v - hard * 0.9);
           b.bump = Math.max(b.bump, 0.6);
           S.shake = Math.max(S.shake, 0.6);
-          if (hard > 6.5) this.crash(S, rail ? "Tegen de vangrail" : "Tegen de rotswand");
+          if (hard > 10) this.crash(S, rail ? "Tegen de vangrail" : "Tegen de rotswand");
           for (let i = 0; i < 5; i++) S.fx.add({ x: r.q.x, y: r.q.y + 0.6, z: r.q.z, vx: (Math.random() - 0.5) * 5 - r.q.tx * -4, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 5 + r.q.tz * 4, life: 0.4, size: 0.02, st: 0.03, grav: 9, col: [6, 3.5, 1], cell: 15 });
         }
-      } else if (Math.abs(r.d) > 5.1 && wall > 90) {
+      } else if (Math.abs(r.d) > 5.6 && wall > 90) {
         S.fall = 0.001;
         S.lives--;
         S.why = "Je reed het ravijn in";
@@ -294,7 +324,7 @@
 
       // traffic
       for (const c of S.cars) {
-        if (c.hit(r.s, r.d)) this.crash(S, c.dir < 0 ? (c.b ? "Frontaal op een vrachtwagen" : "Frontaal op een auto") : "Achterop een camper");
+        if (c.hit(r.s, r.d, 1.9, 0.5)) this.crash(S, c.dir < 0 ? (c.b ? "Frontaal op een vrachtwagen" : "Frontaal op een auto") : "Achterop een camper");
         if (c.dir < 0 && c.b && c.s - r.s < 75 && c.s > r.s && c.horn !== S.lives * 1000 + Math.round(c.s / 400)) {
           c.horn = S.lives * 1000 + Math.round(c.s / 400);
           S.hornT = 1.6;
@@ -344,7 +374,7 @@
       S.fall = 0;
       S.back = 0;
       if (S.lives <= 0) {
-        G.c7level2.lose(`${S.why}. Dat was de derde keer: je motor is total loss.`, 0.3);
+        G.c7level2.lose(`${S.why}. Dat was één keer te veel: je motor is total loss.`, 0.3);
         return;
       }
       const r = S.r;
@@ -382,7 +412,7 @@
       const r = S.r;
       const v = S.bike.v * 3.6;
       c7.speedo(ctx, S.bike.v);
-      H.panel(ctx, 12, 12, 126, 42);
+      H.panel(ctx, 12, 12, 26 + LIVES * 32, 42);
       H.text(ctx, "KANSEN", 22, 27, 10, "#c9c5bd", "left");
       for (let i = 0; i < LIVES; i++) H.text(ctx, "🏍️", 32 + i * 32, 46, 16, "#fff");
       if (S.lives !== undefined) {

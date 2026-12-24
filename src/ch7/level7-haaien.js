@@ -10,6 +10,7 @@
     intro: `Je vrouw wilde naar het strand. Prima, zei jij, en je boekte een <b>haaienkooi</b>.<br>
       In de kooi: <b>← → ↑ ↓</b> rondkijken, <b>spatie</b> = foto als er een haai in beeld zwemt.<br>
       Daarna vrij duiken: <b>← →</b> draaien, <b>↑</b> zwemmen. Komt er een haai op je af? <b>Kijk hem aan</b> of flits hem, dan draait hij weg. Let op je lucht!`,
+    next: "c7level8",
     needs: { tex: ["sand", "reef", "water", "fabric"], packs: ["level7"], sky: "hoog" },
     fov: 72,
     near: 0.05,
@@ -154,6 +155,8 @@
         b.g.visible = false;
         b.a = i * 2;
       });
+      Object.assign(S, { low: 0, open: 0, vy: 0, cageHit: 0, hitT: 0 });
+      S.boat.position.set(0, 0, 0);
       S.ringM.visible = true;
       S.bub.clear();
     },

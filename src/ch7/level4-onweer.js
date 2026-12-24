@@ -10,6 +10,7 @@
     intro: `Op weg naar huis barst de hemel open. Nog vier kilometer tot het <b>tankstation</b>.<br>
       <b>↑</b> gas · <b>↓</b> remmen · <b>← →</b> sturen · <b>spatie</b> = vizier schoonvegen.<br>
       Vrachtwagens gooien een muur van water op. Met meer dan 90 door een <b>plas</b>? Dan verlies je de grip. Let op de borden!`,
+    next: "c7level5",
     needs: { tex: ["asphalt", "grass", "leather", "fabric", "bark", "concrete"], packs: ["bike", "level4", "flora", "cars"], sky: "storm" },
     fov: 66,
     far: 4000,
@@ -124,7 +125,14 @@
     },
 
     reset(S) {
-      Object.assign(S, { lives: LIVES, back: 0, visor: 0.1, wipe: 0, slip: 0, slipDir: 1, boltT: 4, light: 0, gust: 0, safe: 0, said: {} });
+      Object.assign(S, { lives: LIVES, back: 0, visor: 0.1, wipe: 0, slip: 0, slipDir: 1, boltT: 4, light: 0, gust: 0, safe: 0, said: {}, fallT: 0 });
+      Object.assign(S.r, { s: 20, d: 0, psi: 0 });
+      Object.assign(S.bike, { v: 0, phi: 0, steer: 0, yawRate: 0, look: 0 });
+      S.cars.forEach((c, i) => Object.assign(c, { s: 110 + i * 72, d: LANES[c.lane], v: 20, brake: false }));
+      S.opp.forEach((c, i) => (c.s = 100 + i * 130));
+      S.tree.visible = S.arm.visible = false;
+      S.pud.forEach((p) => (p.hit = 0));
+      S.spray.clear();
     },
 
     begin(S) {
@@ -301,9 +309,8 @@
 
       // puddles: too fast means no grip for a moment
       for (const p of S.pud)
-        if (!p.hit && Math.abs(r.s - p.s) < 3.2 && Math.abs(r.d - p.d) < 1.35) {
-          p.hit = 1;
-          setTimeout(() => (p.hit = 0), 3000);
+        if (!(p.hit > t) && Math.abs(r.s - p.s) < 3.2 && Math.abs(r.d - p.d) < 1.35) {
+          p.hit = t + 3;
           this.splash(S, r.s + 0.6, r.d, 14, 3.2, b.v);
           S.visor = Math.min(1, S.visor + 0.14);
           if (b.v * 3.6 > 90) {
@@ -321,7 +328,7 @@
       S.slip = Math.max(0, S.slip - dt);
       const wet = r.s > 2050 ? 1 : 0.55;
       const steer = S.slip > 0 ? inp.steer * 0.35 : inp.steer;
-      r.step(dt, { ...inp, steer }, { vmax: 34, acc: 5.6, stop: 7, assist: 0.95, grip: 0.8, maxLean: 0.42, settle: 1.5, quick: 5 });
+      r.step(dt, { ...inp, steer }, { lane: LANES.reduce((a, l) => (Math.abs(l - r.d) < Math.abs(a - r.d) ? l : a), 9), keep: 0.03, maxPsi: 0.2, vmax: 34, acc: 5.6, stop: 7, assist: 0.95, grip: 0.8, maxLean: 0.42, settle: 1.5, quick: 5 });
       r.d += (S.gust + (S.slip > 0 ? S.slipDir * 3.1 : 0)) * dt;
       if (r.d > 8.9 || r.d < -6.5) {
         r.d = c7.clamp(r.d, -6.5, 8.9);

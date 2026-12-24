@@ -9,6 +9,7 @@
     intro: `Asfalt is saai geworden. Je schrijft je in voor de <b>Modderbeker</b>, tegen vier jongens die je zoon hadden kunnen zijn.<br>
       <b>↑</b> gas · <b>↓</b> remmen · <b>← →</b> sturen. In de lucht: <b>↑</b> neus omlaag, <b>↓</b> neus omhoog. Land evenwijdig aan de grond!<br>
       Modder op je bril? <b>Spatie</b> trekt een folie los. Eindig bij de <b>eerste drie</b>.`,
+    next: "c7level7",
     needs: { tex: ["mud", "dirt", "grass", "meadow", "leather", "fabric", "bark", "wood"], packs: ["cross", "level6", "flora"], sky: "cross" },
     fov: 72,
     far: 6000,
@@ -173,8 +174,10 @@
       Object.assign(S.r, { s: 4, d: 1.4, psi: 0 });
       Object.assign(S, { y: S.Y(4, 1.4), vy: 0, air: 0, pit: 0, dirt: [], foil: 7, back: 0, pos: 5, count: 3.2, spin: 0, falls: 0, lastAir: 0 });
       S.bike.v = 0;
-      S.riv.forEach((o, i) => Object.assign(o, { s: 6.5 + (i % 2) * 2.4 + i * 0.5, d: [-3.6, -1.2, 3.6, -2.4][i], v: 0, y: 0, vy: 0, air: 0, pit: 0, lane: [-1.6, 0.8, 1.9, -0.4][i], base: [15.2, 14.4, 13.6, 12.8][i], phi: 0, done: 0 }));
+      S.riv.forEach((o, i) => Object.assign(o, { s: 6.5 + (i % 2) * 2.4 + i * 0.5, d: [-3.6, -1.2, 3.6, -2.4][i], v: 0, y: 0, vy: 0, air: 0, pit: 0, lane: [-1.6, 0.8, 1.9, -0.4][i], base: [14.6, 13.5, 12.5, 11.6][i], phi: 0, done: 0 }));
       S.riv.forEach((o) => (o.y = S.Y(o.s, o.d)));
+      Object.assign(S, { said0: undefined, pull: 0, slope: 0 });
+      Object.assign(S.bike, { phi: 0, steer: 0, yawRate: 0, look: 0 });
       S.fx.clear();
     },
 
@@ -215,7 +218,7 @@
       for (const o of S.riv) {
         const k = S.path.curv(o.s + 7);
         const gap = S.r.s - o.s;
-        let v = go ? o.base * (1 + c7.clamp(gap / 260, -0.14, 0.09)) : 0;
+        let v = go ? o.base * (1 + c7.clamp(gap / 260, -0.24, 0.07)) : 0;
         v = Math.min(v, Math.abs(k) > 0.02 ? 5.5 + 0.16 / Math.abs(k) : 99);
         if (o.air) v = o.v;
         o.v = c7.ease(o.v, v, v > o.v ? 0.8 : 1.6, dt);
@@ -314,7 +317,7 @@
       const bk = S.bank(r.s);
       if (!fly) {
         const vmax = pool ? 9 : off ? 8 : 19.5;
-        r.step(dt, go ? inp : { gas: 0, brake: 1, steer: 0 }, { vmax, acc: 7.6, stop: 8.5, assist: 0.5 + Math.min(0.35, Math.abs(bk)), grip: off ? 0.7 : 0.95 + Math.abs(bk) * 0.8, slope: Math.sin(S.slope || 0) * 0.6, maxLean: 0.62, minR: 4, quick: 6, settle: 1.1 });
+        r.step(dt, go ? inp : { gas: 0, brake: 1, steer: 0 }, { lane: 0, keep: 0.035, vmax, acc: 7.6, stop: 8.5, assist: 0.5 + Math.min(0.35, Math.abs(bk)), grip: off ? 0.7 : 0.95 + Math.abs(bk) * 0.8, slope: Math.sin(S.slope || 0) * 0.6, maxLean: 0.62, minR: 4, quick: 6, settle: 1.1 });
       } else {
         // in the air: the bike keeps its speed, you tip it with gas and brake
         r.s += b.v * Math.cos(r.psi) * dt;

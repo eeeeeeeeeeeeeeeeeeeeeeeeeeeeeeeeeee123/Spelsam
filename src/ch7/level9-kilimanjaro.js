@@ -11,6 +11,7 @@
     intro: `"Op mijn zestigste sta ik nergens meer boven," zei je. Dus nu het nog kan: <b>5895 meter</b>. Henk mag ook mee.<br>
       <b>↑</b> lopen · <b>← →</b> opzij. De lucht is ijl: druk op <b>spatie</b> als de ademcirkel <b>groen</b> is, anders val je flauw.<br>
       IJswand: <b>← →</b> om en om hakken, <b>↓</b> schuilen voor vallend ijs. Ladder: hou je evenwicht met <b>← →</b>.`,
+    next: "c7level10",
     needs: { tex: ["scree", "rock", "snow", "ice", "leather", "fabric", "wood"], packs: ["level9"], sky: "kili" },
     fov: 72,
     near: 0.05,
@@ -93,7 +94,8 @@
     },
 
     reset(S) {
-      Object.assign(S, { phase: "low", s: 4, d: 0, v: 0, step: 0, o2: 1, br: 0, brDone: false, brGood: 0, lives: LIVES, back: 0, h: 0, side: 0, swL: 0, swR: 0, slip: 0, fall: 0, iceT: 4, warn: 0, duck: 0, bal: 0, bv: 0, lp: 0, storm: 0, gust: 0, gT: 3, said: {}, pit: 0, yawX: 0, man: 0 });
+      Object.assign(S, { phase: "low", s: 4, d: 0, v: 0, step: 0, o2: 1, br: 0, brDone: false, brGood: 0, lives: LIVES, back: 0, h: 0, side: 0, swL: 0, swR: 0, slip: 0, fall: 0, iceT: 4, warn: 0, duck: 0, bal: 0, bv: 0, lp: 0, storm: 0, gust: 0, gT: 3, said: {}, pit: 0, yawX: 0, man: 0, goal: 0, gGoal: 0, gLen: 0 });
+      S.pals.forEach((p) => (p.x = null));
       S.roll.forEach((r) => ((r.on = 0), (r.m.position.y = -500)));
       S.fx.clear();
     },

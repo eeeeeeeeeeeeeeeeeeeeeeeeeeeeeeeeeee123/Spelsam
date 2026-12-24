@@ -13,6 +13,7 @@
     intro: `Een oude terreinwagen, een wegenkaart uit 1987 en je vrouw naast je. Wat kan er misgaan?<br>
       <b>↑</b> gas · <b>↓</b> remmen · <b>← →</b> sturen · <b>spatie</b> = toeteren.<br>
       Rijd door de rode <b>jerrycans</b> om niet zonder benzine te staan. Pas op voor kamelen, een <b>zandstorm</b> en… wat is dat voor stoom?`,
+    next: "c7level9",
     needs: { tex: ["asphalt", "sand", "sandstone", "cracked", "leather", "fabric", "bark", "wood", "concrete"], packs: ["level8", "cars"], sky: "woestijn" },
     fov: 68,
     near: 0.05,
@@ -158,7 +159,11 @@
     },
 
     reset(S) {
-      Object.assign(S, { s: 20, d: 1.8, psi: 0, v: 0, st: 0, fuel: 0.72, temp: 0.42, lives: LIVES, phase: "drive", back: 0, safe: 0, talk: "", talkT: 0, said: {}, storm: 0, bump: 0, roll: 0, dive: 0, swing: 0, sv: 0, nod: 0, nv: 0, seq: [], round: 0, at: 0, heat: 0, horn: 0, turn: 0, hoodT: 0 });
+      Object.assign(S, { s: 20, d: 1.8, psi: 0, v: 0, st: 0, fuel: 0.72, temp: 0.42, lives: LIVES, phase: "drive", back: 0, safe: 0, talk: "", talkT: 0, said: {}, storm: 0, bump: 0, roll: 0, dive: 0, swing: 0, sv: 0, nod: 0, nv: 0, seq: [], round: 0, at: 0, heat: 0, horn: 0, turn: 0, hoodT: 0, fixed: false, wt: 0, lookX: 0, lookA: 0 });
+      S.head.add(S.cam);
+      S.cam.position.set(0, 0, 0);
+      S.cam.rotation.set(0, 0, 0);
+      [1050, 700, 2560, 3000].forEach((s, i) => (S.cars[i].s = s));
       S.cans.forEach((c) => ((c.got = 0), (c.m.visible = true)));
       S.camels.forEach((c) => ((c.d = c.d0), (c.v = 0), (c.go = false)));
       S.bay.visible = false;
@@ -378,6 +383,7 @@
       S.d += S.v * Math.sin(S.psi) * dt + S.storm * (0.9 + Math.sin(t * 0.8) * 1.1) * dt * Math.min(1, S.v / 8);
       S.psi += (w - S.path.curv(S.s) * ds) * dt;
       S.psi *= Math.exp(-dt * (inp.steer ? 0.15 : 1.4));
+      if (!inp.steer && S.v > 2) S.psi = c7.ease(S.psi, c7.clamp((1.8 - S.d) * 0.05, -0.1, 0.1), 1.6, dt);
       S.psi = c7.clamp(S.psi, -0.7, 0.7);
       if (Math.abs(S.d) > 9) {
         S.d = Math.sign(S.d) * 9;
@@ -389,14 +395,14 @@
 
       // petrol
       const gone = S.fuel;
-      S.fuel = Math.max(0, S.fuel - (ds * dt * (1 + (S.v / 25) ** 2 * 0.55) * (off ? 1.35 : 1)) / 1950 - dt * 0.0004);
+      S.fuel = Math.max(0, S.fuel - (ds * dt * (1 + (S.v / 25) ** 2 * 0.55) * (off ? 1.35 : 1)) / 2300 - dt * 0.0004);
       if (gone > 0.2 && S.fuel <= 0.2) this.say(S, "Het lampje brandt. HET LAMPJE BRANDT.");
       if (empty && S.v < 0.15) G.c7level8.lose("De tank is leeg, midden in de woestijn. Je vrouw kijkt je aan. Je had de rode jerrycans moeten pakken.", 1);
       for (const c of S.cans)
-        if (!c.got && Math.abs(c.s - S.s - 1) < 2.6 && Math.abs(c.d - S.d) < 1.9) {
+        if (!c.got && Math.abs(c.s - S.s - 1) < 2.6 && Math.abs(c.d - S.d) < 2.5) {
           c.got = 1;
           c.m.visible = false;
-          S.fuel = Math.min(1, S.fuel + 0.36);
+          S.fuel = Math.min(1, S.fuel + 0.45);
           c7.flash(1, 0.8, 0.3, 0.2);
           c7.hud.say("+ Benzine!", "", 1000, "#a9e59a");
         }

@@ -9,6 +9,7 @@
     intro: `Je neemt vier vrienden mee. "Het is maar een riviertje," zei je.<br>
       Jij zit achterin en stuurt: <b>← →</b> sturen · <b>↑</b> harder peddelen · <b>↓</b> tegenhouden.<br>
       Ontwijk de rotsen, anders loopt de boot leeg. Slaat er iemand <b>overboord</b>? Vaar erheen en druk op <b>spatie</b>!`,
+    next: "c7level6",
     needs: { tex: ["water", "rock", "forest", "gravel", "grass", "leather", "fabric", "bark", "wood"], packs: ["level5", "flora"], sky: "canyon" },
     fov: 70,
     far: 6000,
@@ -117,7 +118,8 @@
 
     reset(S) {
       Object.assign(S, { s: 16, d: 0, vd: 0, vs: 2, psi: 0, py: null, vy: 0, pit: 0, rol: 0, air: 1, cd: 0, stroke: 0, side: 1, man: 0, spin: 0, h: { s: 0, d: 0, t: 0 } });
-      S.drops.forEach((x) => (x.done = false));
+      S.drops.forEach((x) => (x.done = x.said = false));
+      S.splash = 0;
       S.crew[2].visible = true;
       S.henk.visible = false;
       S.fx.clear();
