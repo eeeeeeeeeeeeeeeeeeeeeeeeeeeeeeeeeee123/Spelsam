@@ -401,6 +401,7 @@
         s.uniforms["tn" + i] = { value: textures[l.tex].n };
       });
       s.uniforms.uWet = c7.U.wet;
+      s.uniforms.uT = c7.U.time;
       s.vertexShader = s.vertexShader
         .replace("#include <common>", "#include <common>\nattribute vec4 splat; varying vec4 vSplat; varying vec3 vWp; varying vec3 vWn;")
         .replace("#include <fog_vertex>", "#include <fog_vertex>\nvSplat = splat; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);");
@@ -412,7 +413,7 @@
         .replace(
           "#include <common>",
           `#include <common>
-varying vec4 vSplat; varying vec3 vWp; varying vec3 vWn; uniform float uWet;
+varying vec4 vSplat; varying vec3 vWp; varying vec3 vWn; uniform float uWet, uT;
 ${L.map((_, i) => `uniform sampler2D tc${i}; uniform sampler2D tn${i};`).join("\n")}
 vec3 gA; vec3 gN; float gR;
 // c.rgb colour, c.a roughness, n world space normal offset; far away a larger scale takes over so tiles never show
@@ -470,6 +471,37 @@ void ground(){
         .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.05; reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.10;");
     });
     return m;
+  };
+
+  // swimming: bends a model along its length (nose at -z); own materials, so other copies stay straight
+  // o: { amp, len, speed, flap } ; returns a uniform with the phase
+  c7.swim = (root, o) => {
+    const ph = { value: 0 };
+    const map = new Map();
+    root.traverse((x) => {
+      if (!x.isMesh) return;
+      if (!map.has(x.material)) {
+        const m = x.material.clone();
+        m.hooks = null;
+        m.vertexColors = x.material.vertexColors;
+        hook(m, "swim" + JSON.stringify(o), (s) => {
+          s.uniforms.uPh = ph;
+          s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPh;").replace(
+            "#include <begin_vertex>",
+            `vec3 transformed = position; float ip = 0.0;
+#ifdef USE_INSTANCING
+ ip = instanceMatrix[3].x * 3.1 + instanceMatrix[3].y * 5.0;
+#endif
+ ${o.flap ? `transformed.y += sin(uPh + ip - abs(position.x) * 1.2) * ${o.flap.toFixed(3)} * position.x * position.x;` : `{ float q = clamp(position.z / ${o.len.toFixed(3)} + 0.5, 0.0, 1.3); transformed.x += sin(uPh + ip - q * 4.2) * ${o.amp.toFixed(3)} * (0.10 + q * q); }`}`,
+          );
+        });
+        map.set(x.material, m);
+      }
+      x.material = map.get(x.material);
+      x.frustumCulled = false;
+    });
+    root.userData.ph = ph;
+    return ph;
   };
 
   // ------------------------------------------------------------------ many copies of one model
@@ -544,7 +576,7 @@ void ground(){
         void main(){ vec3 n = normalize(d); float el = degrees(asin(clamp(n.y, -1.0, 1.0))); vec2 uv = vec2(fract((atan(n.x, -n.z) + a) / 6.2831853 + 0.5), clamp((el - lo) / (90.0 - lo), 0.002, 0.998));
           vec3 c = textureLod(t, uv, 0.0).rgb; c = pow(c, vec3(2.4)) * r; c = mix(c, hz.rgb, hz.a * (1.0 - smoothstep(-0.3, 0.6, el))); c = mix(c, gnd, 1.0 - smoothstep(lo * 0.9, -1.0, el));
           float k = dot(n, sd); c += disc * (smoothstep(0.99985, 0.99996, k) * 60.0 + pow(max(k, 0.0), 900.0) * 1.6 + pow(max(k, 0.0), 60.0) * 0.12);
-          gl_FragColor = vec4(mix(c * gain, over.rgb, over.a), 1.0); }`,
+          vec3 wc = over.rgb * mix(0.35, 4.2, pow(clamp(n.y * 0.5 + 0.5, 0.0, 1.0), 2.6)); gl_FragColor = vec4(mix(c * gain, wc, over.a), 1.0); }`,
     });
   }
   // o: { sky, rot, sun:[x,y,z] (towards the sun), sunCol, sunI, fog, density, glow, base, envI, expo }
@@ -574,6 +606,7 @@ void ground(){
     const es = new T.Scene();
     const d2 = new T.Mesh(dome.geometry, skyMat(tex, j, rot, gnd, v, new T.Vector3()));
     d2.material.uniforms.gain = dome.material.uniforms.gain;
+    if (o.over) for (const m of [dome.material, d2.material]) m.uniforms.over.value.set(...o.over);
     d2.frustumCulled = false;
     es.add(d2);
     S.env = pmrem.fromScene(es, 0, 0.1, 10);
