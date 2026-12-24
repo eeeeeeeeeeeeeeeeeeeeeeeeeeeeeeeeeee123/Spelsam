@@ -62,3 +62,39 @@ sheet = np.vstack([np.hstack(out[i * 4 : i * 4 + 4]) for i in (3, 2, 1, 0)])
 os.makedirs(OUT + "/img", exist_ok=True)
 Image.fromarray((sheet * 255).astype(np.uint8)).save(OUT + "/img/sprites.png")
 print("EXPORT sprites")
+
+# mud on the goggles: 2 x 2 wet splashes with drips
+M = 384
+g = (np.arange(M) + 0.5) / M * 2 - 1
+X, Y = np.meshgrid(g, -g)
+from scipy.ndimage import gaussian_filter
+
+quad = []
+for k in range(4):
+    r = np.random.default_rng(40 + k)
+    f = np.zeros((M, M))
+    an = r.uniform(0, 6.28)
+    for i in range(70):  # blobs thrown out in one main direction
+        d = r.random() ** 1.7 * 0.86
+        a = an + r.normal(0, 1.1 if i % 3 else 3)
+        x, y = math.cos(a) * d * 0.95, math.sin(a) * d * 0.95
+        q = (0.24 if i < 5 else 0.075) * (1 - d * 0.75) * r.uniform(0.5, 1.2)
+        st = 1 + 1.6 * d
+        c, s_ = math.cos(a), math.sin(a)
+        u, v = (X - x) * c + (Y - y) * s_, -(X - x) * s_ + (Y - y) * c
+        f += np.clip(1.25 - np.hypot(u / (q * st), v / q), 0, 1)
+    for i in range(5):  # drips
+        x, y0, l = r.uniform(-0.25, 0.25), r.uniform(-0.2, 0.05), r.uniform(0.25, 0.65)
+        w = r.uniform(0.012, 0.024)
+        f += np.clip(1.2 - np.abs(X - x - 0.01 * np.sin(Y * 20)) / w, 0, 1) * ((Y < y0) & (Y > y0 - l)) + np.clip(1.3 - np.hypot(X - x, Y - y0 + l) / (w * 1.7), 0, 1)
+    f = f + 0.35 * (fbm(X * 9 + k, Y * 9, 4, k) - 0.5) * (f > 0.05)
+    a = ss(0.30, 0.48, f)
+    h = np.minimum(f, 1.6) + 0.5 * fbm(X * 16, Y * 16 + k, 4, 9 + k)
+    h = gaussian_filter(h, 1.2)
+    gy, gx = np.gradient(h)
+    li = np.clip(0.62 + 3.4 * (gy * 0.8 + gx * -0.5), 0.25, 1.5)
+    c = np.array(hexc("5a3d25")) ** (1 / 2.2) * li[..., None] * (0.75 + 0.4 * fbm(X * 5, Y * 5, 4, 77 + k))[..., None]
+    c += (np.clip(gy * 0.8 - gx * 0.5 - 0.10, 0, 1) ** 1.5 * 2.2)[..., None]
+    quad.append(np.dstack([np.clip(c, 0, 1), a * (0.90 + 0.1 * np.minimum(f, 1))]))
+Image.fromarray((np.clip(np.vstack([np.hstack(quad[:2]), np.hstack(quad[2:])]), 0, 1) * 255).astype(np.uint8)).save(OUT + "/img/modder.png")
+print("EXPORT modder")

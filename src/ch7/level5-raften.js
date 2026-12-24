@@ -15,7 +15,7 @@
 
     build(S) {
       const T = c7.T;
-      c7.light(S, { sky: "canyon", density: 0.0010, sunI: 4.4, envI: 0.95, expo: 1.02, shadowSize: 40, ground: [0.1, 0.12, 0.07] });
+      c7.light(S, { sky: "canyon", density: 0.00055, sunI: 4.4, envI: 0.95, expo: 1.02, shadowSize: 40, ground: [0.1, 0.12, 0.07] });
       const J = c7.pack("level5").json;
       const path = (S.path = new c7.Path(J.river));
       const mat = c7.terrainMat({

@@ -14,7 +14,7 @@
 
     build(S) {
       const T = c7.T;
-      c7.light(S, { sky: "polder", density: 0.0006, sunI: 4.2, envI: 0.95, expo: 1.05, shadowSize: 34 });
+      c7.light(S, { sky: "polder", density: 0.00025, sunI: 4.2, envI: 0.95, expo: 1.05, shadowSize: 34 });
       const P = c7.pack("level1");
       const add = (name, x, z, ry = 0, s = 1) => {
         const m = c7.model("level1", name);

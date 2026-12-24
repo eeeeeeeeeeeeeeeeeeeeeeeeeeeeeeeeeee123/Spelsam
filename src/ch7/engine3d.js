@@ -467,7 +467,7 @@ void ground(){
       );
       s.fragmentShader = s.fragmentShader
         .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n normal = normalize(vNormal); nonPerturbedNormal = normal;")
-        .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.05;");
+        .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.05; reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.10;");
     });
     return m;
   };

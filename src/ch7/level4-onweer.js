@@ -86,7 +86,7 @@
       const spr = c7.pack("common").img.sprites;
       S.spray = new c7.Particles(S, { max: 900, img: spr, grid: 4, near: 1.2 });
       S.glow = new c7.Particles(S, { max: 220, img: spr, grid: 4, add: true, near: 1, order: 6 });
-      S.rain = c7.weather(S, { n: 5200, box: 34, size: 0.006, a: 0.30, streak: 0.034, col: [0.9, 0.96, 1.05] });
+      S.rain = c7.weather(S, { n: 7600, box: 34, size: 0.006, a: 0.42, streak: 0.034, col: [0.9, 0.96, 1.05] });
       S.bolts = ["bliksem1", "bliksem2", "bliksem3"].map((n) => {
         const m = c7.model("level4", n);
         m.visible = false;
