@@ -32,7 +32,7 @@
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;").replace("#include <fog_vertex>", "#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
         s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp; uniform sampler2D tf, tn, td;").replace(
           "#include <map_fragment>",
-          `vec2 u = vec2(vWp.x, -vWp.z); vec3 a = texture2D(tf, u / 8000.0 + 0.5).rgb; vec2 q = u / 1024.0 + 0.5; vec2 e = smoothstep(vec2(0.5), vec2(0.47), abs(q - 0.5));
+          `vec2 u = vec2(vWp.x, -vWp.z); vec3 a = texture2D(tf, u / 8000.0 + 0.5).rgb; vec2 q = u / 1024.0 + 0.5; vec2 e = 1.0 - smoothstep(vec2(0.47), vec2(0.5), abs(q - 0.5));
            a = mix(a, texture2D(tn, q).rgb, e.x * e.y); float d = length(vWp - cameraPosition);
            vec3 g = texture2D(td, u * 0.5).rgb * 0.6 + texture2D(td, u * 0.083).rgb * 0.4; float k = (1.0 - smoothstep(20.0, 420.0, d)); a *= mix(1.0, dot(g, vec3(0.33)) / 0.135, k * 0.8);
            float l = dot(a, vec3(0.3, 0.6, 0.1)); a = mix(vec3(l), a, 0.82) * 1.25; diffuseColor.rgb = a;`,

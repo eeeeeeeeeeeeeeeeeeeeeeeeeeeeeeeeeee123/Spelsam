@@ -118,7 +118,7 @@
        vec2 dropLayer(vec2 uv, float s, float sp){
          vec2 g = uv * vec2(s * 1.9, s); g.y += time * sp; vec2 id = floor(g); float n = h2(id); g.y += time * sp * 0.6 * n; id = floor(g); n = h2(id + 3.1); vec2 f = fract(g) - 0.5;
          vec2 p = vec2((n - 0.5) * 0.7, (fract(n * 13.7) - 0.5) * 0.6); vec2 d = f - p; d.y *= 0.62; float r = 0.1 + 0.16 * fract(n * 7.3);
-         float m = smoothstep(r, r * 0.35, length(d)) * step(n, drops * 0.55); return -d * m * 1.4; }
+         float m = (1.0 - smoothstep(r * 0.35, r, length(d))) * step(n, drops * 0.55); return -d * m * 1.4; }
        void main(){
          vec2 uv = v; vec2 c = v - 0.5; float r2 = dot(c, c);
          if (water > 0.0) uv += water * 0.0035 * vec2(sin(uv.y * 21.0 + time * 1.7), cos(uv.x * 17.0 + time * 1.3));
@@ -130,7 +130,7 @@
          col += texture2D(bl, uv).rgb * bloom;
          col *= expo * tint;
          col *= 1.0 - vig * smoothstep(0.1, 0.62, r2);
-         if (tunnel > 0.0) col *= mix(1.0, smoothstep(0.42 - 0.34 * tunnel, 0.08 - 0.06 * tunnel, r2), min(1.0, tunnel * 1.6));
+         if (tunnel > 0.0) col *= mix(1.0, 1.0 - smoothstep(0.08 - 0.06 * tunnel, 0.42 - 0.34 * tunnel, r2), min(1.0, tunnel * 1.6));
          col = agx(col);
          float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, sat);
          col = pow(max(col, 0.0), vec3(1.0 / 2.2)); col = clamp((col - 0.5) * contrast + 0.5, 0.0, 1.0);
@@ -542,7 +542,7 @@ void ground(){
       vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
       fragmentShader: `uniform sampler2D t; uniform float r, a, gain, lo; uniform vec4 over; uniform vec3 gnd, sd, disc; uniform vec4 hz; varying vec3 d;
         void main(){ vec3 n = normalize(d); float el = degrees(asin(clamp(n.y, -1.0, 1.0))); vec2 uv = vec2(fract((atan(n.x, -n.z) + a) / 6.2831853 + 0.5), clamp((el - lo) / (90.0 - lo), 0.002, 0.998));
-          vec3 c = textureLod(t, uv, 0.0).rgb; c = pow(c, vec3(2.4)) * r; c = mix(c, hz.rgb, hz.a * smoothstep(0.6, -0.3, el)); c = mix(c, gnd, smoothstep(-1.0, lo * 0.9, el));
+          vec3 c = textureLod(t, uv, 0.0).rgb; c = pow(c, vec3(2.4)) * r; c = mix(c, hz.rgb, hz.a * (1.0 - smoothstep(-0.3, 0.6, el))); c = mix(c, gnd, 1.0 - smoothstep(lo * 0.9, -1.0, el));
           float k = dot(n, sd); c += disc * (smoothstep(0.99985, 0.99996, k) * 60.0 + pow(max(k, 0.0), 900.0) * 1.6 + pow(max(k, 0.0), 60.0) * 0.12);
           gl_FragColor = vec4(mix(c * gain, over.rgb, over.a), 1.0); }`,
     });
@@ -657,6 +657,7 @@ void ground(){
       const m = new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
+        side: T.DoubleSide,
         blending: o.add ? T.AdditiveBlending : T.NormalBlending,
         uniforms: { t: { value: o.img }, fc: { value: new T.Color() }, fd: { value: 0 }, near: { value: o.near ?? 0.4 } },
         vertexShader: `attribute vec4 iA, iB, iC; varying vec2 vU; varying vec4 vC; varying float vD; uniform float near;
@@ -735,13 +736,14 @@ void ground(){
     const m = new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      side: T.DoubleSide,
       uniforms: U,
       vertexShader: `attribute vec4 iR; uniform float box, sz, amt; uniform vec3 off, streak; varying vec2 v; varying float al;
         void main(){ vec3 p = mod(iR.xyz * box - off, box) - box * 0.5; ${o.snow ? "p.x += sin(off.y * 0.35 + iR.w * 40.0) * 0.5; p.z += cos(off.y * 0.3 + iR.w * 30.0) * 0.5;" : ""}
           float d = length(p); vec4 mv = viewMatrix * vec4(cameraPosition + p, 1.0); vec3 s = mat3(viewMatrix) * streak; float l = length(s.xy); vec2 dir = l > 0.001 ? s.xy / l : vec2(0.0, 1.0);
           float z = sz * (0.6 + 0.8 * iR.w); mv.xy += vec2(-dir.y, dir.x) * position.x * z + dir * position.y * (z + l * 0.5); mv.z += position.y * s.z * 0.5;
-          v = position.xy; al = step(iR.w * 0.999, amt) * smoothstep(box * 0.5, box * 0.32, d) * smoothstep(0.25, 0.9, d); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform vec3 col; uniform float a; varying vec2 v; varying float al; void main(){ float k = ${o.snow ? "smoothstep(1.0, 0.25, length(v))" : "(1.0 - v.x * v.x) * (1.0 - v.y * v.y)"}; gl_FragColor = vec4(col, k * a * al); }`,
+          v = position.xy; al = step(iR.w * 0.999, amt) * (1.0 - smoothstep(box * 0.32, box * 0.5, d)) * smoothstep(0.25, 0.9, d); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 col; uniform float a; varying vec2 v; varying float al; void main(){ float k = ${o.snow ? "(1.0 - smoothstep(0.25, 1.0, length(v)))" : "max(0.0, 1.0 - v.x * v.x) * max(0.0, 1.0 - v.y * v.y)"}; gl_FragColor = vec4(col, clamp(k * a * al, 0.0, 1.0)); }`,
     });
     const mesh = new T.Mesh(g, m);
     g.instanceCount = n;
@@ -915,6 +917,7 @@ void ground(){
   // ------------------------------------------------------------------ a level
   // d: { title, intro, needs: {tex:[], packs:[], sky}, build(S), begin(S), update(dt,S,t), draw(ctx,S,t), status(S), idle(t,S), fov, ... }
   let current = null; // the level whose world is on the graphics card
+  let wanted = null; // the level that is on the screen now
   function free(S) {
     if (!S) return;
     S.scene.traverse((o) => {
@@ -929,6 +932,7 @@ void ground(){
   // called every frame by the main loop: shows or hides the 3D picture
   c7.stage = (on) => {
     if (glc) glc.classList.toggle("hidden", !on);
+    if (!on) wanted = null;
     if (!on && current) {
       free(current.S);
       current.S = null;
@@ -970,6 +974,7 @@ void ground(){
         await Promise.all([...tx.map((n) => run(loadTexture(n))), run(loadModels("common")), ...pk.map((n) => run(loadModels(n))), ...(need.sky ? [run(loadSky(need.sky))] : [])]);
         // let the loading bar appear before the heavy work starts
         await new Promise((r) => setTimeout(r, 30));
+        if (wanted !== L) return void (state = "idle"); // skipped in the meantime
         if (current && current !== L) {
           free(current.S);
           current.S = null;
@@ -1029,6 +1034,7 @@ void ground(){
     }
     let last = 0;
     const wake = () => {
+      wanted = L;
       if (state === "idle" || (state === "ready" && !L.S)) load();
     };
     L.drawBackground = (ctx, t) => {
