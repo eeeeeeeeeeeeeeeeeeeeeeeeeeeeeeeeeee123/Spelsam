@@ -74,7 +74,7 @@
               s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 uv1; varying vec2 vLm;").replace("#include <uv_vertex>", "#include <uv_vertex>\n vLm = uv1;");
               s.fragmentShader = s.fragmentShader
                 .replace("#include <common>", "#include <common>\nuniform sampler2D tLm; uniform float uLk; varying vec2 vLm;")
-                .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n vec3 lmE = pow(texture2D(tLm, vLm).rgb, vec3(2.4)) * ${(J.lm * PI).toFixed(4)} * uLk; irradiance += lmE; iblIrradiance *= 0.0; radiance *= clamp(dot(lmE, vec3(0.45)), 0.0, 1.2);`);
+                .replace("#include <lights_fragment_maps>", `vec3 irr0_ = irradiance;\n#include <lights_fragment_maps>\n irradiance = irr0_; vec3 lmE = pow(texture2D(tLm, vLm).rgb, vec3(2.4)) * ${(J.lm * PI).toFixed(4)} * uLk + vec3(0.030, 0.032, 0.036) * uLk; irradiance += lmE; radiance *= clamp(dot(lmE, vec3(0.45)), 0.0, 1.2);`);
             });
           } else {
             c7.hook(m, "vlit", (s) => {
@@ -82,9 +82,11 @@
               s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 color; varying vec3 vLi;").replace("#include <uv_vertex>", "#include <uv_vertex>\n vLi = color.rgb;");
               s.fragmentShader = s.fragmentShader
                 .replace("#include <common>", "#include <common>\nuniform float uLk; varying vec3 vLi;")
-                .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n vec3 lmE = pow(vLi, vec3(2.4)) * ${(J.lm * PI).toFixed(4)} * uLk; irradiance += lmE; iblIrradiance *= 0.0; radiance *= clamp(dot(lmE, vec3(0.45)), 0.0, 1.2);`);
+                .replace("#include <lights_fragment_maps>", `vec3 irr0_ = irradiance;\n#include <lights_fragment_maps>\n irradiance = irr0_; vec3 lmE = pow(vLi, vec3(2.4)) * ${(J.lm * PI).toFixed(4)} * uLk + vec3(0.030, 0.032, 0.036) * uLk; irradiance += lmE; radiance *= clamp(dot(lmE, vec3(0.45)), 0.0, 1.2);`);
             });
           }
+          // the lamps themselves go out with the light
+          if (/^tl_|^lamp|^scherm|^sneeuw/.test(m.name)) c7.hook(m, "uit", (s) => (s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance *= uLk * uLk;")));
           mats.set(key, m);
         }
         x.material = mats.get(key);
@@ -148,7 +150,7 @@
       this.flash.position.set(0.05, -0.05, -0.6);
       S.cam.add(this.flash);
       if (o.lamp) {
-        const L = (this.lamp = new T.SpotLight(0xfff0d6, o.lamp, 34, 0.46, 0.55, 1.35));
+        const L = (this.lamp = new T.SpotLight(0xfff0d6, o.lamp, 34, 0.52, 0.9, 1.35));
         L.castShadow = true;
         L.shadow.mapSize.set(1024, 1024);
         L.shadow.camera.near = 0.15;
@@ -158,6 +160,9 @@
         L.position.set(-0.16, -0.12, 0);
         L.target.position.set(0, -0.10, -6);
         S.cam.add(L, L.target);
+        this.glow = new T.PointLight(0xfff0d6, 0, 1.3, 1.5); // a bit of it falls on your own hands
+        this.glow.position.set(0.02, 0.16, -0.12);
+        S.cam.add(this.glow);
         this.lampI = o.lamp;
         this.lampOn = true;
       }
@@ -182,11 +187,17 @@
       return (this.views[n] = h);
     }
     put(x, z, yaw = 0) {
-      Object.assign(this, { x, z, y: this.floor(x, z), yaw, pitch: 0, vx: 0, vz: 0, r: 0.3, hp: 100, hurtT: 0, safe: 9, bob: 0, turn: 0, recoil: 0, rise: 0, swing: 0, cool: 0, load: 0, sway: 0, crouch: 0, dead: 0, quiet: false, shots: 0, hits: 0, lampHeld: false });
+      Object.assign(this, { x, z, y: this.floor(x, z), yaw, pitch: 0, vx: 0, vz: 0, r: 0.3, hp: 100, hurtT: 0, safe: 9, bob: 0, turn: 0, recoil: 0, rise: 0, swing: 0, cool: 0, load: 0, sway: 0, crouch: 0, dead: 0, quiet: false, shots: 0, hits: 0, });
+      this.lampOn = !!this.lamp && !this.o.lampOff;
       this.ammo = {};
       for (const n of Object.keys(this.views)) this.ammo[n] = c7.ARMS[n]?.clip || 0;
       this.pick(this.arms[0]);
       this.apply(0);
+    }
+    light(on) {
+      if (!this.lamp) return;
+      this.lampOn = on;
+      this.pick(this.arm);
     }
     pick(n) {
       this.arm = n;
@@ -248,7 +259,7 @@
       const K = G.keys || {};
       const can = !this.dead && !inp.freeze;
       let f = can ? (G.held.up ? 1 : 0) - (G.held.down ? 1 : 0) : 0;
-      let st = can ? (K.KeyD || K.KeyE ? 1 : 0) - (K.KeyA || K.KeyQ ? 1 : 0) : 0;
+      let st = can ? (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) : 0;
       let tr = can ? (G.held.right && !K.KeyD ? 1 : 0) - (G.held.left && !K.KeyA ? 1 : 0) : 0;
       if (inp.f !== undefined) f = inp.f;
       const run = K.ShiftLeft || K.ShiftRight;
@@ -313,6 +324,7 @@
       if (this.lamp) {
         const k = this.lampOn ? this.lampI * (inp.lamp ?? 1) : 0;
         this.lamp.intensity = c7.ease(this.lamp.intensity, k, 18, dt);
+        this.glow.intensity = this.lamp.intensity * 0.004;
       }
       this.fire.update(dt);
       this.smoke.update(dt);
@@ -671,6 +683,184 @@
       ctx.restore();
       H.text(ctx, g.label, W / 2 - 36, 31, 12, "#fff", "left", 700);
       H.text(ctx, `${Math.max(1, Math.round(l))} m`, W / 2 - 36, 46, 11, "#cfcabf", "left", 600);
+    }
+  };
+  // a level in the first person: the keys, the mouse and the picture are always the same
+  c7.fpsLevel = (d) => {
+    const L = c7.level({
+      fov: 68,
+      near: 0.04,
+      far: 300,
+      action(S) {
+        S.trigger = 0.15;
+      },
+      pointer(S) {
+        S.me.click();
+      },
+      key(S, code, rep) {
+        if (rep) return;
+        const f = S.me;
+        if (code === "KeyR") f.reload();
+        if (code === "KeyF" && f.lamp && S.hasLamp !== false) f.light(!f.lampOn);
+        const n = "Digit1Digit2Digit3".indexOf(code) / 6;
+        if (code.startsWith("Digit") && n >= 0 && f.arms[n] && f.arms[n] !== f.arm) {
+          f.load = f.swing = 0;
+          f.pick(f.arms[n]);
+        }
+      },
+      draw(ctx, S, t) {
+        c7.fpsHud(ctx, S, d.hud || {});
+        d.over?.(ctx, S, t);
+      },
+      ...d,
+    });
+    return L;
+  };
+  // loose doors: box in the way as long as they are closed. ax = the way you walk through
+  c7.Door = class {
+    constructor(S, o) {
+      Object.assign(this, { w: 1.0, ax: "z", ang: -1.7, open: 0, want: 0, shake: 0, speed: 3 }, o);
+      this.S = S;
+      this.leaves = (o.double ? [-1, 1] : [-1]).map((s) => {
+        const m = c7.thing(S, o.pack || "z_los", o.model || "deur", 0, 0, 0);
+        const p = new c7.T.Group();
+        p.add(m);
+        const w = o.double ? this.w / 2 : this.w;
+        m.scale.x = (s * -1 * (w - 0.015)) / 0.98;
+        if (this.ax === "z") p.position.set(this.x + (s * this.w) / 2, this.y || 0, this.z);
+        else p.position.set(this.x, this.y || 0, this.z + (s * this.w) / 2);
+        p.userData = { s, base: this.ax === "z" ? 0 : -PI / 2 };
+        S.scene.add(p);
+        return p;
+      });
+      const a = this.w / 2;
+      this.box = this.ax === "z" ? { x0: this.x - a, x1: this.x + a, z0: this.z - 0.1, z1: this.z + 0.1, h: 2.2, on: true } : { x0: this.x - 0.1, x1: this.x + 0.1, z0: this.z - a, z1: this.z + a, h: 2.2, on: true };
+      S.nav.boxes.push(this.box);
+      S.nav.fill();
+      this.set(0);
+    }
+    set(v) {
+      this.open = this.want = v;
+      this.box.on = v < 0.5;
+      this.S.nav.fill();
+      this.show();
+    }
+    go(v) {
+      if (this.want === v) return;
+      this.want = v;
+      this.box.on = v < 0.5;
+      this.S.nav.fill();
+      this.S.goalFor = null;
+    }
+    show() {
+      const j = this.shake > 0 ? Math.sin(this.shake * 70) * 0.012 * Math.min(1, this.shake * 4) : 0;
+      for (const p of this.leaves) p.rotation.y = p.userData.base + this.ang * -p.userData.s * c7.smooth(0, 1, this.open) + j;
+    }
+    update(dt) {
+      this.shake = Math.max(0, this.shake - dt);
+      if (this.open !== this.want) this.open = this.want > this.open ? Math.min(this.want, this.open + dt * this.speed) : Math.max(this.want, this.open - dt * this.speed);
+      this.show();
+    }
+  };
+  // somebody alive who walks with you
+  c7.Friend = class extends c7.Person {
+    constructor(S, name, o = {}) {
+      super(S, name, { state: "mens", dist: 1.5, max: 2.9, hitT_: 0, ...o });
+      this.fl = new Uint16Array(S.nav ? S.nav.nx * S.nav.nz : 0);
+      this.ft = 0;
+    }
+    follow(dt, p, o = {}) {
+      const { S } = this;
+      const dx = p.x - this.x;
+      const dz = p.z - this.z;
+      const l = Math.hypot(dx, dz) || 1;
+      let gx = dx / l;
+      let gz = dz / l;
+      this.ft -= dt;
+      if (S.nav && !S.nav.clear(this.x, this.z, p.x, p.z)) {
+        if (this.ft <= 0) {
+          this.ft = 0.4;
+          S.nav.field(p.x, p.z, this.fl);
+        }
+        const f = S.nav.dir(this.x, this.z, (this.fd ||= {}), this.fl);
+        if (f.ok) {
+          gx = f.x;
+          gz = f.z;
+        }
+      } else this.ft = 0;
+      const d = o.dist ?? this.dist;
+      const v = l > d ? Math.min(this.max, (l - d) * 2.4) : 0;
+      this.vx = c7.ease(this.vx, gx * v, 7, dt);
+      this.vz = c7.ease(this.vz, gz * v, 7, dt);
+      this.x += this.vx * dt;
+      this.z += this.vz * dt;
+      const m = Math.hypot(this.x - S.me.x, this.z - S.me.z);
+      if (m < 0.6 && m > 0.01) {
+        this.x += ((this.x - S.me.x) / m) * (0.6 - m);
+        this.z += ((this.z - S.me.z) / m) * (0.6 - m);
+      }
+      S.nav?.slide(this, 0.28);
+      this.vel = Math.hypot(this.vx, this.vz);
+      const want = this.vel > 0.25 ? Math.atan2(-this.vx, -this.vz) : Math.atan2(-(S.me.x - this.x), -(S.me.z - this.z));
+      this.yaw += Math.atan2(sin(want - this.yaw), cos(want - this.yaw)) * Math.min(1, dt * 6);
+      this.ph += (this.vel / 0.75) * PI * dt;
+      this.y = c7.ease(this.y, S.me.floor(this.x, this.z), 12, dt);
+      this.pose(dt);
+      this.place();
+      // helps out now and then
+      this.hitT_ -= dt;
+      if (S.horde && this.hitT_ <= 0 && o.fight !== false) {
+        const q = S.horde.near(this.x, this.z, 1.7)[0];
+        if (q) {
+          this.hitT_ = 1.6;
+          const l2 = Math.hypot(q.x - this.x, q.z - this.z) || 1;
+          S.horde.hurt(q, o.dmg || 34, { part: "romp", dx: (q.x - this.x) / l2, dz: (q.z - this.z) / l2, push: 3 });
+        }
+      }
+    }
+  };
+  // things to pick up: they turn, glow and disappear when you touch them
+  c7.Loot = class {
+    constructor(S) {
+      this.S = S;
+      this.l = [];
+      this.halo = new c7.Particles(S, { max: 40, img: c7.pack("z_bloed").img.spat, grid: 4, add: true, near: 0.3, order: 6 });
+    }
+    // o: { model, x, z, y, got(), scale, r }
+    add(o) {
+      const m = c7.thing(this.S, o.pack || "z_los", o.model, o.x, (o.y ?? 0) + (o.up ?? 0.55), o.z);
+      m.scale.setScalar(o.scale || 1);
+      const q = { r: 1.15, ...o, m, on: o.on !== false };
+      m.visible = q.on;
+      this.l.push(q);
+      return q;
+    }
+    reset() {
+      for (const q of this.l) {
+        q.on = q.on0 ?? true;
+        q.m.visible = q.on;
+      }
+    }
+    show(q, on) {
+      q.on = on;
+      q.m.visible = on;
+    }
+    update(dt, t) {
+      const f = this.S.me;
+      this.halo.clear();
+      for (const q of this.l) {
+        if (!q.on) continue;
+        q.m.rotation.y = t * 1.4 + q.x;
+        q.m.position.y = (q.y ?? 0) + (q.up ?? 0.55) + sin(t * 2.4 + q.z) * 0.04;
+        const p = this.halo.add({ x: q.x, y: q.m.position.y + 0.08, z: q.z, life: 1, size: 0.34, col: q.col || [0.55, 0.42, 0.18], a: 0.26 + 0.08 * sin(t * 3), cell: 11, fadeIn: 0.0001 });
+        p.life = 0.9;
+        if (Math.hypot(q.x - f.x, q.z - f.z) < q.r && abs((q.y ?? 0) - f.y) < 1.6 && (!q.if || q.if())) {
+          q.on = false;
+          q.m.visible = false;
+          q.got?.(q);
+        }
+      }
+      this.halo.update(0.0001);
     }
   };
   // standard answer to dying

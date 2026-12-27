@@ -15,7 +15,7 @@ def rnd(seed):
     return np.random.default_rng(seed)
 
 
-def pipe(p, r, m, seg=10, n=5, sm=True):
+def pipe(p, r, m, seg=8, n=4, sm=True):
     return tube(p, r=r, seg=seg, n=n, m=m, sm=sm)
 
 
@@ -31,6 +31,7 @@ def soft(size, loc, m, puff=0.35, res=0.035, seed=0, wr=0.012):
         return d + wr * (n3(G, 7, 3, seed, True) - 0.45)
 
     o = s.mesh(res, m, "zacht", pad=0.05, post=post)
+    decimate(o, 0.32)
     return place(o, loc)
 
 

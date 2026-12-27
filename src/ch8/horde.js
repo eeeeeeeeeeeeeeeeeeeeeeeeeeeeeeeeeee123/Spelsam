@@ -14,11 +14,11 @@
     c7.hook(m, "probe", (s) => {
       Object.assign(s.uniforms, S.probe);
       s.vertexShader = s.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D tPr; uniform vec4 uPr; uniform float uPk; varying vec3 vAmb;")
-        .replace("#include <fog_vertex>", "#include <fog_vertex>\n vec3 pw_ = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#ifdef USE_INSTANCING\n pw_ = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n vAmb = texture2D(tPr, (pw_.xz - uPr.xy) * uPr.zw).rgb * uPk;");
+        .replace("#include <common>", "#include <common>\nuniform sampler2D tPr; uniform vec4 uPr; uniform float uPk; varying vec3 vAmb; varying vec3 vLd;")
+        .replace("#include <fog_vertex>", "#include <fog_vertex>\n vec3 pw_ = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#ifdef USE_INSTANCING\n pw_ = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n vec2 pu_ = (pw_.xz - uPr.xy) * uPr.zw; vAmb = texture2D(tPr, pu_).rgb * uPk; vec3 lw_ = vec3(0.33); vec2 pe_ = uPr.zw * 0.9;\n float l0_ = dot(texture2D(tPr, pu_).rgb, lw_) + 0.004; vec2 gr_ = vec2(dot(texture2D(tPr, pu_ + vec2(pe_.x, 0.0)).rgb - texture2D(tPr, pu_ - vec2(pe_.x, 0.0)).rgb, lw_), dot(texture2D(tPr, pu_ + vec2(0.0, pe_.y)).rgb - texture2D(tPr, pu_ - vec2(0.0, pe_.y)).rgb, lw_)) / l0_;\n vLd = mat3(viewMatrix) * normalize(vec3(clamp(gr_ * 1.1, -1.6, 1.6), 0.85).xzy);");
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vAmb;")
-        .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n irradiance += vAmb * (0.72 + 0.28 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))); iblIrradiance *= 0.0; radiance *= clamp(dot(vAmb, vec3(0.5)), 0.0, 1.0);");
+        .replace("#include <common>", "#include <common>\nvarying vec3 vAmb; varying vec3 vLd;")
+        .replace("#include <lights_fragment_maps>", "vec3 irr0_ = irradiance;\n#include <lights_fragment_maps>\n irradiance = irr0_; vec3 ld_ = normalize(vLd); float nl_ = dot(normal, ld_); irradiance += vAmb * (0.46 + 0.16 * nl_ + 0.78 * max(nl_, 0.0)); { vec3 hv_ = normalize(ld_ + normalize(vViewPosition)); reflectedLight.directSpecular += vAmb * 0.05 * pow(max(dot(normal, hv_), 0.0), mix(60.0, 6.0, roughnessFactor)) * (1.0 - roughnessFactor); } radiance *= clamp(dot(vAmb, vec3(0.5)), 0.0, 1.0);");
     });
     return m;
   };
@@ -83,9 +83,6 @@
       this.root.add(this.b[0], this.mesh);
       this.root.updateMatrixWorld(true);
       this.mesh.bind(new T.Skeleton(this.b), new T.Matrix4());
-      this.mesh.bindMode = "detached";
-      this.mesh.bindMatrix.identity();
-      this.mesh.bindMatrixInverse.identity();
       this.mesh.castShadow = true;
       this.mesh.receiveShadow = true;
       this.mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 1.7);
@@ -94,7 +91,7 @@
       S.scene.add(this.root);
       Object.assign(
         this,
-        { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, state: "idle", t: 0, ph: R() * 6.28, hp: 100, speed: 0.8, turn: 2.6, lost: {}, sd: R() * 100, limp: 0.35 + R() * 0.5, lean: 0.1 + R() * 0.22, armL: 0.7 + R() * 0.8, armR: 0.7 + R() * 0.8, tilt: (R() - 0.5) * 0.5, scale: 0.95 + R() * 0.1, hitT: 0, hitA: 0, r: 0.3, cool: 0, stand: 1 },
+        { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, state: "idle", t: 0, ph: R() * 6.28, hp: 100, speed: 0.8, turn: 2.6, lost: {}, sd: R() * 100, limp: 0.35 + R() * 0.5, lean: 0.1 + R() * 0.22, armL: 0.7 + R() * 0.8, armR: 0.7 + R() * 0.8, tilt: (R() - 0.5) * 0.5, scale: 0.95 + R() * 0.1, hitT: 0, hitA: 0, hitS: 1, r: 0.3, cool: 0, atk: 0, up: 0 },
         o,
       );
       this.cur = new Float32Array(33); // current joint angles (x, y, z per joint)
@@ -362,10 +359,11 @@
         for (let i = 0; i < 4; i++) this.mist.add({ x, y, z, vx: (R() - 0.5) * 2, vy: R() * 1.5, vz: (R() - 0.5) * 2, life: 0.35, size: 0.05, grow: 0.5, col: [0.5, 0.48, 0.42], a: 0.4, cell: i % 4 });
         return;
       }
-      for (let i = 0; i < 7 * k; i++) this.mist.add({ x, y, z, vx: dx * R() * 2.4 + (R() - 0.5) * 1.6, vy: dy * 2 + (R() - 0.3) * 1.6, vz: dz * R() * 2.4 + (R() - 0.5) * 1.6, life: 0.25 + R() * 0.35, size: 0.05 + R() * 0.07 * k, grow: 0.7, drag: 4, col: [0.42, 0.018, 0.012], a: 0.75, cell: (R() * 4) | 0 });
+      const l = this.lum(x, z);
+      for (let i = 0; i < 6 * k; i++) this.mist.add({ x, y, z, vx: dx * R() * 2.4 + (R() - 0.5) * 1.6, vy: dy * 2 + (R() - 0.3) * 1.6, vz: dz * R() * 2.4 + (R() - 0.5) * 1.6, life: 0.25 + R() * 0.35, size: 0.04 + R() * 0.05 * k, grow: 0.45, drag: 4, col: [0.40 * l, 0.014 * l, 0.010 * l], a: 0.62, cell: (R() * 4) | 0 });
       for (let i = 0; i < 13 * k; i++) {
         const sp = 1.5 + R() * 4;
-        this.mist.add({ x, y, z, vx: dx * sp + (R() - 0.5) * 3, vy: dy * sp + R() * 2.6, vz: dz * sp + (R() - 0.5) * 3, life: 0.9, size: 0.010 + R() * 0.026, grav: 9.8, col: [0.32, 0.010, 0.008], a: 1, st: 0.018, cell: 4 + ((R() * 4) | 0), floor: this.floor(x, z), fadeIn: 0.01 });
+        this.mist.add({ x, y, z, vx: dx * sp + (R() - 0.5) * 3, vy: dy * sp + R() * 2.6, vz: dz * sp + (R() - 0.5) * 3, life: 0.9, size: 0.006 + R() * 0.015, grav: 9.8, col: [0.26 * l, 0.008 * l, 0.006 * l], a: 1, st: 0.018, cell: 4 + ((R() * 4) | 0), floor: this.floor(x, z), fadeIn: 0.01 });
       }
       for (let i = 0; i < 2 * k; i++) {
         const d = 0.2 + R() * 1.4;
@@ -376,6 +374,11 @@
       // against the wall behind
       const w = this.S.nav?.ray(x, z, dx, dz, 2.6);
       if (w && R() < 0.8) this.decal(w.x, Math.max(0.3, y + dy + (R() - 0.6) * 0.5), w.z, 0.5 + R() * 0.7 * k, w.nx, 0, w.nz);
+    }
+    // how light it is there: particles do not get any light by themselves
+    lum(x, z) {
+      const { S } = this;
+      return S.amb ? c7.clamp(S.amb(x, z) * S.lk.value * 0.55 + (S.me?.lampOn ? 0.16 : 0.03), 0.03, 0.8) : (S.lum ?? 0.7);
     }
     burst(x, y, z, dx, dz, n = 7) {
       if (!G.gore) return;

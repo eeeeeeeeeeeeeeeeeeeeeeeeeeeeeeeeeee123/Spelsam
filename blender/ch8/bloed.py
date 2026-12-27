@@ -14,10 +14,11 @@ def cell(rgb, a):
     return np.dstack([np.clip(c, 0, 1), a])
 
 
-def sheet(cells, path):
+def sheet(cells, path, flip=False):
     S = np.zeros((4 * N, 4 * N, 4))
     for i, c in enumerate(cells):
         r, k = i // 4, i % 4
+        r = 3 - r if flip else r  # particles count their rows from below
         S[r * N : (r + 1) * N, k * N : (k + 1) * N] = c
     Image.fromarray((S * 255 + 0.5).astype(np.uint8), "RGBA").save(path)
 
@@ -44,7 +45,7 @@ def spat():
         a = ss(0.95, 0.10, Rr + (n - 0.45) * 1.5)
         h = ss(0.25, 0.85, a * (0.4 + n))
         out.append(cell(np.dstack([np.ones((N, N)), 0.40 + 0.60 * h, 0.08 + 0.60 * h**2]), a * (0.35 + 0.65 * n * 1.5)))
-    sheet(out, OUT + "/img/spat.png")
+    sheet(out, OUT + "/img/spat.png", True)
 
 
 def vlek():

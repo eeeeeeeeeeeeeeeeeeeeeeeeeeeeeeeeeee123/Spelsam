@@ -89,7 +89,17 @@
       win: {
         title: "Gefeliciteerd, 60 jaar! 🎂",
         emoji: "🎂",
-        text: "Motor, parachute, haaien, woestijn, Kilimanjaro en een wingsuit: je hebt je midlifecrisis overleefd. Je familie is trots op je. En misschien, heel misschien, ga je nu eens rustig aan doen…",
+        text: "Motor, parachute, haaien, woestijn, Kilimanjaro en een wingsuit: je hebt je midlifecrisis overleefd. Je familie vindt het alleen véél te gevaarlijk worden en heeft een kamer voor je geregeld in Huize Avondrood. Lekker rustig…",
+      },
+    },
+    {
+      name: "Hoofdstuk 8: Zombies in Huize Avondrood (61–70 jaar)",
+      short: "H8",
+      levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G["c8level" + n]).filter(Boolean),
+      win: {
+        title: "Gefeliciteerd, 70 jaar! 🎂",
+        emoji: "🧟",
+        text: "Tien jaar zombies overleefd, van de griepprik tot het geneesmiddel. De hele stad is weer mens, Henk heeft twee stukken taart op en jij bent de held van Huize Avondrood. En die rollator? Die mag nu op marktplaats.",
       },
     },
   ];
@@ -98,7 +108,7 @@
   const ctx = canvas.getContext("2d");
   // the canvas has twice the pixels of the 540x450 game world, for sharp drawing
   let SCALE = canvas.width / G.W;
-  // chapter 7 is 3D and gets a wide screen; the 2D chapters keep their own size
+  // chapters 7 and 8 are 3D and get a wide screen; the 2D chapters keep their own size
   function setWide(on) {
     if (document.body.classList.contains("wide") === on) return;
     document.body.classList.toggle("wide", on);
@@ -534,6 +544,7 @@
   onButton("chapter5Btn", () => startChapter(4));
   onButton("chapter6Btn", () => startChapter(5));
   onButton("chapter7Btn", () => startChapter(6));
+  onButton("chapter8Btn", () => startChapter(7));
   onButton("appearanceBtn", showCreator);
   onButton("creatorDoneBtn", () => {
     G.setAppearance(draft);

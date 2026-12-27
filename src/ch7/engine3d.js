@@ -646,6 +646,7 @@ void ground(){
     fogChunks(new T.Vector3(0, 1, 0), [0, 0, 0], 0, 0);
     S.sunDir = new T.Vector3(0, 1, 0);
     post.u.expo.value = S.expo = o.expo ?? 1;
+    S.sat = o.sat ?? 0.92; // colours get too loud in the dark
     return S;
   };
   // reflections of the room itself, seen from one spot
@@ -1078,7 +1079,7 @@ void ground(){
     }
     function clean() {
       const u = post.u;
-      Object.entries({ sat: 1.12, contrast: 1.08, vig: 0.35, rush: 0, water: 0, drops: 0, tunnel: 0, dizzy: 0, fade: 0, bloom: 0.12, expo: L.S?.expo ?? 1 }).forEach(([k, v]) => (u[k].value = v));
+      Object.entries({ sat: L.S?.sat ?? 1.12, contrast: 1.08, vig: 0.35, rush: 0, water: 0, drops: 0, tunnel: 0, dizzy: 0, fade: 0, bloom: 0.12, expo: L.S?.expo ?? 1 }).forEach(([k, v]) => (u[k].value = v));
       u.tint.value.set(1, 1, 1);
       u.flash.value.w = 0;
       c7.U.wet.value = 0;
@@ -1092,6 +1093,7 @@ void ground(){
       S.track = (x) => (S.own.push(x), x);
       clean();
       d.build(S);
+      if (S.sat) post.u.sat.value = S.sat;
       S.shake = 0;
     }
     function show(ctx, t, dt) {
@@ -1193,11 +1195,15 @@ void ground(){
       }
       d.update(dt, S, t);
     };
+    // give the mouse back, so that the buttons on the screen can be clicked
+    const unlock = () => document.pointerLockElement && document.exitPointerLock?.();
     L.win = (wait = 1.6) => {
+      unlock();
       if (!L.S.ended) L.S.ended = { win: true, wait };
       over = 0;
     };
     L.lose = (msg, wait = 1.4) => {
+      unlock();
       if (!L.S.ended) L.S.ended = { win: false, msg, wait };
       over = 0;
     };
@@ -1228,6 +1234,7 @@ void ground(){
     pass("onAction", "action");
     pass("onDirection", "dir");
     pass("onGadget", "gadget");
+    pass("onKey", "key");
     pass("onPointer", "pointer");
     if (!d.pointer && d.action) L.onPointer = () => L.onAction?.();
     pass("onPointerMove", "move");

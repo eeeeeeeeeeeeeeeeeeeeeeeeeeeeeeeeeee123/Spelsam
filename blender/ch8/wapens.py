@@ -77,7 +77,7 @@ def stok():
     d = np.array((-0.34, 0.62, 0.70))
     d /= np.linalg.norm(d)
     p = np.array((0.215, 0.37, -0.175))
-    wood = mat("stokhout", hexc("5a2f16"), 0.28, tex="wood", uv=2.2, bump=0.3)
+    wood = mat("stokhout", hexc("a8683a"), 0.32, tex="wood", uv=2.2, bump=0.3)
     a, b = p - d * 0.13, p + d * 0.62
     side = np.cross(d, (0, 0, 1))
     side /= np.linalg.norm(side)

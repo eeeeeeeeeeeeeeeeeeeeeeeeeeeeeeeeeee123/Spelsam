@@ -3,7 +3,10 @@ z towards you) with doors and windows between them. Walls, floors and ceilings g
 furniture gets its light per corner, and people read theirs from a grid of light probes.
 Everything is lit by Cycles, bounced light included."""
 from zbody import *
-import json, base64, time
+import json, base64, time, faulthandler
+
+if os.environ.get("TRACE"):
+    faulthandler.dump_traceback_later(int(os.environ["TRACE"]), repeat=True)
 from PIL import Image
 
 LM = 4.0  # brightest value in the light map
@@ -227,6 +230,11 @@ class Huis:
     def build(self, res=1536, spp=96, dens=None, sky=None, probe=0.8, show=None, group2=None, skyE=0.0):
         t0 = time.time()
         self._walls()
+        # the originals of the furniture still stand in the middle of the world
+        keep = set(o.name for o in self.props)
+        for o in list(bpy.data.objects):
+            if o.type == "MESH" and o.name not in keep:
+                bpy.data.objects.remove(o, do_unlink=True)
         # one mesh out of all quads, uv in metres plus a light uv
         V, F, M, U, sizes = [], [], [], [], []
         mats, mi = [], {}
@@ -309,7 +317,7 @@ class Huis:
             bm.free()
             while pr.data.color_attributes:
                 pr.data.color_attributes.remove(pr.data.color_attributes[0])
-            at = pr.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+            at = pr.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
             pr.data.color_attributes.active_color = at
             print("SPULLEN", len(pr.data.polygons), flush=True)
         # average colours for the bounced light
@@ -351,8 +359,9 @@ class Huis:
         bg = sc.world.node_tree.nodes.get("Background")
         bg.inputs[0].default_value = (*(sky or (0, 0, 0)), 1)
         bg.inputs[1].default_value = skyE
-        sc.cycles.max_bounces = 6
-        sc.cycles.diffuse_bounces = 5
+        sc.cycles.max_bounces = 4
+        sc.cycles.diffuse_bounces = 4
+        sc.cycles.use_light_tree = True
         sc.cycles.sample_clamp_indirect = 3
         k = sc.render.bake
         k.use_selected_to_active = False
@@ -477,14 +486,18 @@ class Huis:
         bpy.data.objects.remove(po, do_unlink=True)
         vis(None)
         print("GEBAKKEN %.0fs + %.0fs" % (t1 - t0, time.time() - t1), "licht", a.mean().round(3), "probe", pb.mean().round(3), flush=True)
-        if show:
-            for i, (cam, look, fov) in enumerate(show):
-                shot(f"{img}_v{i}.png", cam=(cam[0], -cam[2], cam[1]), look=(look[0], -look[2], look[1]), fov=fov, res=(960, 540), spp=32, sun=0, sky=skyE)
         for m in tn:
             q = bpy.data.materials.get(m)
             if q:
                 q.node_tree.nodes.remove(tn[m])
-        return [o for o in (ob, pr) if o]
+        obs = [o for o in (ob, pr) if o]
+        for o in obs:
+            o["name"] = o.name
+        export(self.name, obs)
+        if show:
+            for i, (cam, look, fov) in enumerate(show):
+                shot(f"{img}_v{i}.png", cam=(cam[0], -cam[2], cam[1]), look=(look[0], -look[2], look[1]), fov=fov, res=(960, 540), spp=32, sun=0, sky=skyE)
+        return obs
 
     def floorfn(self):
         return self.fy
