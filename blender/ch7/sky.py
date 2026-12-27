@@ -23,6 +23,12 @@ C = {
     "woestijn": dict(sun=(40, 150), clouds=dict(cover=0.30, base=5000, top=5400, dens=0.006, scale=2600), land="woestijn", haze=0.00003, dust=2.5),
     "kili": dict(sun=(16, 95), clouds=dict(cover=0.62, base=2600, top=3300, dens=0.02, scale=1300), land="kili", haze=0.000008, eye=5200, alt=5200),
     "fjord": dict(sun=(30, 210), clouds=dict(cover=0.44, base=2700, top=4000, dens=0.022, scale=1800), land="alpen", haze=0.000018, eye=1900, alt=1900),
+    # chapter 8
+    "nacht": dict(sun=(38, 215), clouds=dict(cover=0.44, base=1500, top=2300, dens=0.010, scale=1700), land="bos", haze=0.00006, night=0.045),
+    "oogst": dict(sun=(11, 232), clouds=dict(cover=0.46, base=2300, top=3300, dens=0.012, scale=1800), land="polder", haze=0.00007, dust=1.8),
+    "dageraad": dict(sun=(6, 176), clouds=dict(cover=0.56, base=1900, top=2700, dens=0.010, scale=1700), land="bos", haze=0.00010, dust=2.6, skyE=1.4),
+    "mist": dict(sun=(15, 142), clouds=dict(cover=0.72, base=1100, top=1900, dens=0.008, scale=1500), land="bos", haze=0.00016, sunE=0.8),
+    "lente": dict(sun=(24, 128), clouds=dict(cover=0.42, base=1700, top=2700, dens=0.018, scale=1500), land="vlak", haze=0.00005),
 }
 
 
@@ -340,6 +346,31 @@ def main():
         o = big[-b.shape[0] :]
         big[-b.shape[0] :] = o * (1 - b[..., 3:]) + b[..., :3]
     rng_ = 3.0
+    if c.get("night"):
+        # the same picture by moonlight: dark, blue, with stars where there are no clouds, and a moon
+        rng_ = 0.4
+        clear = np.clip((big[..., 2] / np.maximum(big[..., 0], 1e-4) - 1.6) / 1.2, 0, 1)
+        lum = big.mean(-1, keepdims=True)
+        big = (big * 0.35 + lum * 0.65) * np.array((0.55, 0.80, 1.30)) * c["night"]
+        hh, ww = clear.shape
+        rs = np.random.default_rng(4)
+        n = 5200
+        for y, x, m_ in zip(rs.integers(2, int(hh * 80 / (90 - LO)), n), rs.integers(2, ww - 2, n), rs.random(n) ** 7):
+            k = clear[y, x]
+            q = (0.02 + 0.5 * m_) * k
+            big[y, x] += q * np.array((0.85, 0.95, 1.1))
+            for a_, b_ in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+                big[y + a_, x + b_] += q * 0.35
+        yy, xx = np.mgrid[0:hh, 0:ww]
+        e_, a_ = np.radians(90 - (yy + 0.5) / hh * (90 - LO)), (xx + 0.5) / ww * 2 * np.pi - np.pi
+        dt = np.cos(e_) * np.sin(a_) * sun[0] + np.cos(e_) * np.cos(a_) * sun[1] + np.sin(e_) * sun[2]
+        ang = np.degrees(np.arccos(np.clip(dt, -1, 1)))
+        disc = np.clip((0.62 - ang) * 6, 0, 1)
+        spots = 0.72 + 0.4 * fbm(xx / 14.0, yy / 14.0, 4, 8)
+        big += (disc * spots * 0.42)[..., None] * np.array((1.0, 0.97, 0.88)) + (0.05 * np.exp(-ang / 2.2) + 0.022 * np.exp(-ang / 9))[..., None] * np.array((0.7, 0.85, 1.1))
+        hz = hz.mean() * np.array((0.55, 0.80, 1.30)) * c["night"]
+        a = a * c["night"] * 0.8
+        sc_ = (0.62, 0.78, 1.0)
     out = np.clip(big / rng_, 0, 1) ** (1 / 2.4)
     from PIL import Image
 
@@ -352,7 +383,7 @@ def main():
         if e > 0:
             E = E + a[i].mean(0) * math.sin(e) * math.cos(e) * 2 * math.radians(1 / ppd)
     json.dump(dict(range=rng_, lo=LO, sun=[float(x) for x in sun], sunCol=[float(x) for x in sc_], fog=[float(x) for x in hz * 0.97], up=[float(x) for x in E]), open(f"{D}/{name}.json", "w"))
-    v = np.clip(1 - np.exp(-big * 0.9), 0, 1) ** (1 / 2.2)
+    v = np.clip(1 - np.exp(-big * (12 if c.get("night") else 0.9)), 0, 1) ** (1 / 2.2)
     Image.fromarray((v * 255).astype(np.uint8)).resize((1600, int(1600 * v.shape[0] / v.shape[1]))).save(f"{D}/{name}_v.jpg")
     Image.fromarray((v[-900:, 1000:2800] * 255).astype(np.uint8)).save(f"{D}/{name}_d.jpg")
     print("SKY", name, "%.0fs + %.0fs" % (t1 - t0, time.time() - t1), "horizon", hz.round(3), "up", np.round(E, 3), flush=True)

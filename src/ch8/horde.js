@@ -14,8 +14,8 @@
     c7.hook(m, "probe", (s) => {
       Object.assign(s.uniforms, S.probe);
       s.vertexShader = s.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D tPr; uniform vec4 uPr; uniform float uPk; varying vec3 vAmb; varying vec3 vLd;")
-        .replace("#include <fog_vertex>", "#include <fog_vertex>\n vec3 pw_ = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#ifdef USE_INSTANCING\n pw_ = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n vec2 pu_ = (pw_.xz - uPr.xy) * uPr.zw; vAmb = texture2D(tPr, pu_).rgb * uPk; vec3 lw_ = vec3(0.33); vec2 pe_ = uPr.zw * 0.9;\n float l0_ = dot(texture2D(tPr, pu_).rgb, lw_) + 0.004; vec2 gr_ = vec2(dot(texture2D(tPr, pu_ + vec2(pe_.x, 0.0)).rgb - texture2D(tPr, pu_ - vec2(pe_.x, 0.0)).rgb, lw_), dot(texture2D(tPr, pu_ + vec2(0.0, pe_.y)).rgb - texture2D(tPr, pu_ - vec2(0.0, pe_.y)).rgb, lw_)) / l0_;\n vLd = mat3(viewMatrix) * normalize(vec3(clamp(gr_ * 1.1, -1.6, 1.6), 0.85).xzy);");
+        .replace("#include <common>", "#include <common>\nuniform sampler2D tPr; uniform vec4 uPr; uniform float uPk, uPk2; uniform vec3 uC2; varying vec3 vAmb; varying vec3 vLd;\nfloat pl_(vec2 u) { vec4 c = texture2D(tPr, u); return dot(c.rgb, vec3(0.33)) * uPk + c.a * uPk2; }")
+        .replace("#include <fog_vertex>", "#include <fog_vertex>\n vec3 pw_ = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#ifdef USE_INSTANCING\n pw_ = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n vec2 pu_ = (pw_.xz - uPr.xy) * uPr.zw; vec4 pc_ = texture2D(tPr, pu_); vAmb = pc_.rgb * uPk + pc_.a * uC2 * uPk2; vec2 pe_ = uPr.zw * 0.9;\n float l0_ = pl_(pu_) + 0.004; vec2 gr_ = vec2(pl_(pu_ + vec2(pe_.x, 0.0)) - pl_(pu_ - vec2(pe_.x, 0.0)), pl_(pu_ + vec2(0.0, pe_.y)) - pl_(pu_ - vec2(0.0, pe_.y))) / l0_;\n vLd = mat3(viewMatrix) * normalize(vec3(clamp(gr_ * 1.1, -1.6, 1.6), 0.85).xzy);");
       s.fragmentShader = s.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vAmb; varying vec3 vLd;")
         .replace("#include <lights_fragment_maps>", "vec3 irr0_ = irradiance;\n#include <lights_fragment_maps>\n irradiance = irr0_; vec3 ld_ = normalize(vLd); float nl_ = dot(normal, ld_); irradiance += vAmb * (0.46 + 0.16 * nl_ + 0.78 * max(nl_, 0.0)); { vec3 hv_ = normalize(ld_ + normalize(vViewPosition)); reflectedLight.directSpecular += vAmb * 0.05 * pow(max(dot(normal, hv_), 0.0), mix(60.0, 6.0, roughnessFactor)) * (1.0 - roughnessFactor); } radiance *= clamp(dot(vAmb, vec3(0.5)), 0.0, 1.0);");
@@ -378,7 +378,7 @@
     // how light it is there: particles do not get any light by themselves
     lum(x, z) {
       const { S } = this;
-      return S.amb ? c7.clamp(S.amb(x, z) * S.lk.value * 0.55 + (S.me?.lampOn ? 0.16 : 0.03), 0.03, 0.8) : (S.lum ?? 0.7);
+      return S.amb ? c7.clamp(S.amb(x, z) * 0.55 + (S.me?.lampOn ? 0.16 : 0.03), 0.03, 0.8) : (S.lum ?? 0.7);
     }
     burst(x, y, z, dx, dz, n = 7) {
       if (!G.gore) return;
@@ -646,8 +646,11 @@
         if (q.ai) {
           q.ai(q, dt, p);
         } else if (p) {
-          const dx = p.x - q.x;
-          const dz = p.z - q.z;
+          // something else may have drawn its attention: { x, z, t, d (field) }
+          const lu = q.lure && q.lure.t > 0 ? q.lure : (q.lure = null);
+          const g = lu || p;
+          const dx = g.x - q.x;
+          const dz = g.z - q.z;
           const l = Math.hypot(dx, dz);
           if (!q.awake && q.state !== "bons" && q.state !== "op") {
             const v = q.see * (p.quiet ? 0.45 : 1);
@@ -682,15 +685,16 @@
             if (q.state === "idle") q.state = q.crawl ? "kruip" : "loop";
             gx = dx / (l || 1);
             gz = dz / (l || 1);
-            if (nav && !(l < 6 && nav.clear(q.x, q.z, p.x, p.z) && nav.clear(q.x + gz * 0.25, q.z - gx * 0.25, p.x, p.z) && nav.clear(q.x - gz * 0.25, q.z + gx * 0.25, p.x, p.z))) {
-              const f = nav.dir(q.x, q.z, this.f);
+            if (nav && !(l < 6 && nav.clear(q.x, q.z, g.x, g.z) && nav.clear(q.x + gz * 0.25, q.z - gx * 0.25, g.x, g.z) && nav.clear(q.x - gz * 0.25, q.z + gx * 0.25, g.x, g.z))) {
+              const f = nav.dir(q.x, q.z, this.f, lu ? lu.d : nav.d);
               if (f.ok) {
                 gx = f.x;
                 gz = f.z;
               }
             }
             v = q.speed * (q.hitT > 0 ? 0.15 : 1);
-            if (l < (this.o.near || 1.05)) {
+            if (lu && l < 1.3) v = 0;
+            if (!lu && l < (this.o.near || 1.05)) {
               v = 0;
               if (q.cool <= 0 && busy < (this.o.maxAttack || 2) && q.hitT <= 0) {
                 q.state = "pak";

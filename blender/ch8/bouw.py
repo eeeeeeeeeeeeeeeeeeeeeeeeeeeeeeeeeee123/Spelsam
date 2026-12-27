@@ -46,8 +46,9 @@ class Huis:
         """opening in the walls that run across axis `ax` ('x': you walk along x through it)"""
         self.doors.append(dict(x=x, z=z, ax=ax, w=w, h=h, frame=frame, y=y, y0=0.0))
 
-    def window(self, x, z, ax, w=1.4, y0=0.9, h=1.3, glass=None, frame=None, out=None):
-        self.doors.append(dict(x=x, z=z, ax=ax, w=w, h=h, frame=frame, y=0.0, y0=y0, glass=glass, out=out, win=True))
+    def window(self, x, z, ax, w=1.4, y0=0.9, h=1.3, glass=None, frame=None, out=None, hole=False):
+        """hole = no glass and no bars: you can shoot through it"""
+        self.doors.append(dict(x=x, z=z, ax=ax, w=w, h=h, frame=frame, y=0.0, y0=y0, glass=glass, out=out, win=True, hole=hole))
 
     def quad(self, p, m):
         """corners in game axes (x, y up, z), counter-clockwise seen from the visible side"""
@@ -141,7 +142,7 @@ class Huis:
                 for s_ in solid:
                     e = 0.05
                     b_ = (at - 0.15, at) if sgn > 0 else (at, at + 0.15)
-                    hh = 3.0 if len(s_) == 2 or True else s_[2]
+                    hh = 3.0 if len(s_) == 2 else s_[2]
                     lo_, hi_ = s_[0] - (e if s_[0] == a0 else 0), s_[1] + (e if s_[1] == a1 else 0)
                     self.cols += [lo_, b_[0], hi_, b_[1], hh] if side in "ns" else [b_[0], lo_, b_[1], hi_, hh]
                     if r["plint"] and len(s_) == 2:
@@ -193,7 +194,9 @@ class Huis:
             for u, v, z, sx, sy, sz in f:
                 o = box((sx, sy, sz) if ax == "z" else (sy, sx, sz), (u, -v, z) if ax == "z" else (v, -u, z), bv=0.004, m=m)
                 self.props.append(o)
-            if d.get("win"):
+            if d.get("hole"):
+                self.cols += [c - w / 2, a, c + w / 2, b, y0] if ax == "z" else [a, c - w / 2, b, c + w / 2, y0]
+            elif d.get("win"):
                 mid = (a + b) / 2
                 gm = d.get("glass") or mat("nachtglas", (0.006, 0.009, 0.014), 0.05, 0.0)
                 q = [P(c - w / 2, fyv + y0, mid), P(c + w / 2, fyv + y0, mid), P(c + w / 2, fyv + y0 + h, mid), P(c - w / 2, fyv + y0 + h, mid)]

@@ -21,25 +21,30 @@
     const p = c7.pack(name);
     const J = p.json;
     S.lk = { value: o.light ?? 1 };
+    // a second set of lamps (a fire, an alarm) with its own brightness
+    S.lk2 = { value: o.light2 ?? 1 };
+    const m2 = J.col2 ? (J.col2[0] + J.col2[1] + J.col2[2]) / 3 : 1;
+    const C2 = (S.col2 = { value: new T.Vector3(...(J.col2 || [0, 0, 0])).multiplyScalar(1 / m2) });
     const pr = J.probe;
     if (pr) {
       const b = Uint8Array.from(atob(pr.data), (c) => c.charCodeAt(0));
       const f = new Float32Array(new Float32Array(b.buffer, 0, b.length / 4));
       const n = pr.nx * pr.nz;
+      const g2 = pr.g2 && new Float32Array(Uint8Array.from(atob(pr.g2), (c) => c.charCodeAt(0)).buffer);
       const rgba = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         for (let k = 0; k < 3; k++) rgba[i * 4 + k] = f[i * 3 + k] * PI;
-        rgba[i * 4 + 3] = 1;
+        rgba[i * 4 + 3] = g2 ? g2[i] * PI : 0;
       }
       const t = S.track(new T.DataTexture(rgba, pr.nx, pr.nz, T.RGBAFormat, T.FloatType));
       t.minFilter = t.magFilter = T.LinearFilter;
       t.needsUpdate = true;
-      S.probe = { tPr: { value: t }, uPr: { value: new T.Vector4(pr.x0 - pr.d / 2, pr.z0 - pr.d / 2, 1 / (pr.d * pr.nx), 1 / (pr.d * pr.nz)) }, uPk: S.lk };
+      S.probe = { tPr: { value: t }, uPr: { value: new T.Vector4(pr.x0 - pr.d / 2, pr.z0 - pr.d / 2, 1 / (pr.d * pr.nx), 1 / (pr.d * pr.nz)) }, uPk: S.lk, uPk2: S.lk2, uC2: C2 };
       S.amb = (x, z) => {
         const i = c7.clamp(Math.round((x - pr.x0) / pr.d), 0, pr.nx - 1);
         const j = c7.clamp(Math.round((z - pr.z0) / pr.d), 0, pr.nz - 1);
         const k = (j * pr.nx + i) * 4;
-        return (rgba[k] + rgba[k + 1] + rgba[k + 2]) / 3;
+        return ((rgba[k] + rgba[k + 1] + rgba[k + 2]) / 3) * S.lk.value + rgba[k + 3] * S.lk2.value;
       };
     }
     const mats = new Map();
@@ -61,28 +66,32 @@
           m.envMapIntensity = 1;
           if (lm) {
             const t = p.img.lm;
-            if (t.flipY) {
-              t.flipY = false;
-              t.colorSpace = T.NoColorSpace;
-              t.generateMipmaps = false;
-              t.minFilter = T.LinearFilter;
-              t.needsUpdate = true;
-            }
-            c7.hook(m, "lmap", (s) => {
+            for (const x2 of [t, p.img.lm2])
+              if (x2?.flipY) {
+                x2.flipY = false;
+                x2.colorSpace = T.NoColorSpace;
+                x2.generateMipmaps = false;
+                x2.minFilter = T.LinearFilter;
+                x2.needsUpdate = true;
+              }
+            const two = !!p.img.lm2;
+            c7.hook(m, "lmap" + two, (s) => {
               s.uniforms.tLm = { value: t };
+              if (two) Object.assign(s.uniforms, { tLm2: { value: p.img.lm2 }, uLk2: S.lk2, uC2: C2 });
               s.uniforms.uLk = S.lk;
               s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 uv1; varying vec2 vLm;").replace("#include <uv_vertex>", "#include <uv_vertex>\n vLm = uv1;");
               s.fragmentShader = s.fragmentShader
-                .replace("#include <common>", "#include <common>\nuniform sampler2D tLm; uniform float uLk; varying vec2 vLm;")
-                .replace("#include <lights_fragment_maps>", `vec3 irr0_ = irradiance;\n#include <lights_fragment_maps>\n irradiance = irr0_; vec3 lmE = pow(texture2D(tLm, vLm).rgb, vec3(2.4)) * ${(J.lm * PI).toFixed(4)} * uLk + vec3(0.030, 0.032, 0.036) * uLk; irradiance += lmE; radiance *= clamp(dot(lmE, vec3(0.45)), 0.0, 1.2);`);
+                .replace("#include <common>", "#include <common>\nuniform sampler2D tLm; uniform float uLk; varying vec2 vLm;" + (two ? "\nuniform sampler2D tLm2; uniform float uLk2; uniform vec3 uC2;" : ""))
+                .replace("#include <lights_fragment_maps>", `vec3 irr0_ = irradiance;\n#include <lights_fragment_maps>\n irradiance = irr0_; vec3 lmE = pow(texture2D(tLm, vLm).rgb, vec3(2.4)) * ${(J.lm * PI).toFixed(4)} * uLk + vec3(0.030, 0.032, 0.036) * uLk; ${two ? `lmE += pow(texture2D(tLm2, vLm).r, 2.4) * ${(J.lm * PI).toFixed(4)} * uC2 * uLk2;` : ""} irradiance += lmE; radiance *= clamp(dot(lmE, vec3(0.45)), 0.0, 1.2);`);
             });
           } else {
-            c7.hook(m, "vlit", (s) => {
-              s.uniforms.uLk = S.lk;
-              s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 color; varying vec3 vLi;").replace("#include <uv_vertex>", "#include <uv_vertex>\n vLi = color.rgb;");
+            const two = !!J.col2;
+            c7.hook(m, "vlit" + two, (s) => {
+              Object.assign(s.uniforms, { uLk: S.lk, uLk2: S.lk2, uC2: C2 });
+              s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 color; varying vec4 vLi;").replace("#include <uv_vertex>", "#include <uv_vertex>\n vLi = color;");
               s.fragmentShader = s.fragmentShader
-                .replace("#include <common>", "#include <common>\nuniform float uLk; varying vec3 vLi;")
-                .replace("#include <lights_fragment_maps>", `vec3 irr0_ = irradiance;\n#include <lights_fragment_maps>\n irradiance = irr0_; vec3 lmE = pow(vLi, vec3(2.4)) * ${(J.lm * PI).toFixed(4)} * uLk + vec3(0.030, 0.032, 0.036) * uLk; irradiance += lmE; radiance *= clamp(dot(lmE, vec3(0.45)), 0.0, 1.2);`);
+                .replace("#include <common>", "#include <common>\nuniform float uLk, uLk2; uniform vec3 uC2; varying vec4 vLi;")
+                .replace("#include <lights_fragment_maps>", `vec3 irr0_ = irradiance;\n#include <lights_fragment_maps>\n irradiance = irr0_; vec3 lmE = pow(vLi.rgb, vec3(2.4)) * ${(J.lm * PI).toFixed(4)} * uLk + vec3(0.030, 0.032, 0.036) * uLk; ${two ? `lmE += pow(vLi.a, 2.4) * ${(J.lm * PI).toFixed(4)} * uC2 * uLk2;` : ""} irradiance += lmE; radiance *= clamp(dot(lmE, vec3(0.45)), 0.0, 1.2);`);
             });
           }
           // the lamps themselves go out with the light
@@ -262,9 +271,11 @@
       let st = can ? (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) : 0;
       let tr = can ? (G.held.right && !K.KeyD ? 1 : 0) - (G.held.left && !K.KeyA ? 1 : 0) : 0;
       if (inp.f !== undefined) f = inp.f;
-      const run = K.ShiftLeft || K.ShiftRight;
+      const sneak = (this.sneak = !!(G.held.block || K.KeyC) && this.o.sneak !== false && can);
+      this.crouch = c7.ease(this.crouch, sneak ? 0.55 : 0, 8, dt);
+      const run = !sneak && (K.ShiftLeft || K.ShiftRight);
       this.run = !!run && f > 0;
-      const sp = (this.o.speed || 2.7) * (this.run ? 1.45 : 1) * (inp.slow ?? 1) * (f < 0 ? 0.7 : 1);
+      const sp = (this.o.speed || 2.7) * (this.run ? 1.45 : 1) * (inp.slow ?? 1) * (sneak ? 0.55 : 1) * (f < 0 ? 0.7 : 1);
       // the keys turn slowly at first, so that you can aim with them
       this.turn = tr ? c7.ease(this.turn, tr * 2.25, tr * this.turn < 0 ? 20 : 4.2, dt) : c7.ease(this.turn, 0, 22, dt);
       this.yaw -= this.turn * dt;
@@ -294,7 +305,7 @@
       S.nav?.slide(this, this.r);
       this.v = Math.hypot(this.vx, this.vz);
       this.bob += this.v * dt * 2.35;
-      this.quiet = this.v < 1.6 && !this.run;
+      this.quiet = (this.v < 1.6 && !this.run) || sneak;
       this.y = c7.ease(this.y, this.floor(this.x, this.z), 14, dt);
       // health comes back when you catch your breath
       this.safe += dt;

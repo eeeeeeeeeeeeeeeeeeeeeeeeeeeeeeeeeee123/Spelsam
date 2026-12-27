@@ -92,6 +92,19 @@ def brood():
     return o
 
 
+def hagel():
+    p = [box((0.11, 0.055, 0.19), (0, 0, 0.095), bv=0.002, m=m_("hagelblauw", "2a4a9a", 0.45)), box((0.112, 0.057, 0.06), (0, 0, 0.12), m=m_("hagelgeel", "e8b830", 0.45)), text("HAGELSLAG", 0.0175, 0.0008, m_("inkt", "201810", 0.6), (0, -0.0288, 0.12), (math.pi / 2, 0, 0)), text("PUUR", 0.016, 0.0008, sp.WIT(), (0, -0.0280, 0.055), (math.pi / 2, 0, 0))]
+    r = sp.rnd(4)
+    for i in range(16):
+        p.append(cyl(0.003, 0.014, (r.uniform(-0.04, 0.04), -0.0285, r.uniform(0.015, 0.085)), rot=(0, r.uniform(0, 3), 0), seg=6, m=m_("choco", "2a140a", 0.4)))
+    return join(p, "hagel")
+
+
+def blikje():
+    o = blik("blikje", "b8481c", "BONEN")
+    return o
+
+
 def pillen():
     p = [cyl(0.032, 0.085, (0, 0, 0.0425), seg=26, bv=0.004, m=m_("pillenpot", "c86a1c", 0.2)), cyl(0.035, 0.024, (0, 0, 0.096), seg=26, bv=0.003, m=sp.WIT()), lathe([(0.0325, 0.018), (0.0325, 0.066)], 26, m_("pillenetiket", "e8e6dc", 0.5)), text("ANTIBIOTICA", 0.0095, 0.0006, m_("inkt", "201810", 0.6), (0, -0.0332, 0.040), (math.pi / 2, 0, 0))]
     return join(p, "pillen")
@@ -178,7 +191,7 @@ def lantaarn():
 
 if __name__ == "__main__":
     reset()
-    F = [deur, deur_glas, staaldeur, sleutel, ehbo, zaklamp, patronen, bonen, water, brood, pillen, spuit, ampul, plank, hout, jerry, krat, vat, taart, lantaarn]
+    F = [deur, deur_glas, staaldeur, sleutel, ehbo, zaklamp, patronen, bonen, blikje, hagel, water, brood, pillen, spuit, ampul, plank, hout, jerry, krat, vat, taart, lantaarn]
     obs = [f() for f in F]
     for o in obs:
         if not o.data.color_attributes.get("Col"):
