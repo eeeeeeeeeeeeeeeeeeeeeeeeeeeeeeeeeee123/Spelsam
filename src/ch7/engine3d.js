@@ -323,7 +323,12 @@
       if (!o.isMesh) return;
       const m = o.material;
       if (m.userData.img_ && !m.map) {
-        m.map = models.flora.img[m.userData.img_];
+        const im = models.flora.img[m.userData.img_];
+        if (im.flipY) {
+          im.flipY = false; // same way up as in Blender
+          im.needsUpdate = true;
+        }
+        m.map = im;
         c7.foliageMat(m, m.userData.img_.endsWith("_ver") ? 0.0 : 1.0);
         m.needsUpdate = true;
       } else if (m.name === "spriet" && !m.hooks) c7.foliageMat(m, 9.0);
@@ -382,6 +387,25 @@
     const c = o.clone(true);
     c.visible = true;
     return dress(c);
+  };
+
+  // the same model with an extra piece of shader, without touching the shared materials
+  c7.variant = (root, key, fn) => {
+    const map = new Map();
+    root.traverse((x) => {
+      if (!x.isMesh) return;
+      if (!map.has(x.material)) {
+        const m = x.material.clone();
+        const old = x.material.hooks || [];
+        m.hooks = null;
+        m.vertexColors = x.material.vertexColors;
+        for (const h of old) hook(m, h.key, h.fn);
+        fn(m, x);
+        map.set(x.material, m);
+      }
+      x.material = map.get(x.material);
+    });
+    return root;
   };
 
   // plain PBR material with one of the tiling textures
@@ -786,8 +810,10 @@ void ground(){
   };
 
   // rain or snow in a box around the camera, moving on the graphics card
+  // o.clip = [x0, z0, x1, z1, y]: a roof under which it stays dry
   c7.weather = (S, o) => {
     const n = o.n;
+    const n4 = (x) => Number(x).toFixed(4);
     const g = new T.InstancedBufferGeometry();
     g.index = new T.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
     g.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -802,9 +828,9 @@ void ground(){
       uniforms: U,
       vertexShader: `attribute vec4 iR; uniform float box, sz, amt; uniform vec3 off, streak; varying vec2 v; varying float al;
         void main(){ vec3 p = mod(iR.xyz * box - off, box) - box * 0.5; ${o.snow ? "p.x += sin(off.y * 0.35 + iR.w * 40.0) * 0.5; p.z += cos(off.y * 0.3 + iR.w * 30.0) * 0.5;" : ""}
-          float d = length(p); vec4 mv = viewMatrix * vec4(cameraPosition + p, 1.0); vec3 s = mat3(viewMatrix) * streak; float l = length(s.xy); vec2 dir = l > 0.001 ? s.xy / l : vec2(0.0, 1.0);
+          float d = length(p); vec3 wq = cameraPosition + p; float dry = ${o.clip ? `step(${n4(o.clip[0])}, wq.x) * step(wq.x, ${n4(o.clip[2])}) * step(${n4(o.clip[1])}, wq.z) * step(wq.z, ${n4(o.clip[3])}) * step(wq.y, ${n4(o.clip[4])})` : "0.0"}; vec4 mv = viewMatrix * vec4(wq, 1.0); vec3 s = mat3(viewMatrix) * streak; float l = length(s.xy); vec2 dir = l > 0.001 ? s.xy / l : vec2(0.0, 1.0);
           float z = sz * (0.6 + 0.8 * iR.w); mv.xy += vec2(-dir.y, dir.x) * position.x * z + dir * position.y * (z + l * 0.5); mv.z += position.y * s.z * 0.5;
-          v = position.xy; al = step(iR.w * 0.999, amt) * (1.0 - smoothstep(box * 0.32, box * 0.5, d)) * smoothstep(0.25, 0.9, d); gl_Position = projectionMatrix * mv; }`,
+          v = position.xy; al = (1.0 - dry) * step(iR.w * 0.999, amt) * (1.0 - smoothstep(box * 0.32, box * 0.5, d)) * smoothstep(0.25, 0.9, d); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform vec3 col; uniform float a; varying vec2 v; varying float al; void main(){ float k = ${o.snow ? "(1.0 - smoothstep(0.25, 1.0, length(v)))" : "max(0.0, 1.0 - v.x * v.x) * max(0.0, 1.0 - v.y * v.y)"}; gl_FragColor = vec4(col, clamp(k * a * al, 0.0, 1.0)); }`,
     });
     const mesh = new T.Mesh(g, m);
