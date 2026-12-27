@@ -28,7 +28,7 @@
 
     build(S) {
       const T = c7.T;
-      c7.light(S, { sky: "z_oogst", horizon: true, rot: -1.307, density: 0.0018, sunI: 3.4, envI: 1.05, expo: 0.95, shadowSize: 48, ground: [0.2, 0.15, 0.07] });
+      c7.light(S, { sky: "z_oogst", horizon: true, haze: 2.4, rot: -1.307, density: 0.0018, sunI: 3.4, envI: 1.05, expo: 0.95, shadowSize: 48, ground: [0.2, 0.15, 0.07] });
       const P = (n) => c7.model("z_level4", n);
       // a slightly rolling field; dirt round the farm, grass beyond
       const hf = (S.hf = (x, z) => 0.25 * sin(x * 0.045) * cos(z * 0.05) * c7.smooth(8, 40, Math.hypot(x, z - 8)) + c7.smooth(105, 190, Math.hypot(x, z + 20)) * 3 * (0.5 + 0.5 * sin(x * 0.02 + z * 0.013)));

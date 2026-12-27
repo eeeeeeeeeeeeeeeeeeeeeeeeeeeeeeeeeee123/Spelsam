@@ -1,8 +1,9 @@
 """Level 5: along the motorway, eleven years later. Wrecks, a car transporter used as a ramp,
 a road block, a crashed helicopter, weeds in the cracks and signs that people have painted."""
-import vehicles as V
 from spul import *
+import vehicles as V
 
+P = math.pi
 SHOW = bool(os.environ.get("SHOW"))
 r0 = rnd(5)
 RUST = lambda: mat("roest", hexc("6a3a22"), 0.92, 0.2, tex="concrete", uv=0.9, bump=1.0)
@@ -32,7 +33,7 @@ def burnt(name, seed=0):
     me.materials.append(u)
     for p in me.polygons:
         q = p.center
-        p.material_index = 1 if n3(np.array([[q.x, q.y, q.z]]), 2.2, 3, seed)[0] > 0.5 else 0
+        p.material_index = 0  # the rust is painted on in the game
     V_ = getco(o)
     k = n3(V_, 1.6, 3, seed + 3) - 0.5
     V_[:, 2] += np.where(V_[:, 2] > 0.95, k * 0.34 - 0.05, k * 0.06)

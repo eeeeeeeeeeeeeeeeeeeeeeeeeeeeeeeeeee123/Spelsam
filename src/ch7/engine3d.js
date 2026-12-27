@@ -602,11 +602,11 @@ void ground(){
       depthWrite: false,
       depthTest: false,
       fog: false,
-      uniforms: { t: { value: tex }, r: { value: j.range }, lo: { value: j.lo }, a: { value: rot }, gain: { value: 1 }, over: { value: new T.Vector4(0, 0, 0, 0) }, gnd: { value: ground }, sd: { value: sun }, disc: { value: disc }, hz: { value: new T.Vector4(...(j.horizon || [0, 0, 0]), j.horizon ? 1 : 0) } },
+      uniforms: { t: { value: tex }, r: { value: j.range }, lo: { value: j.lo }, a: { value: rot }, gain: { value: 1 }, over: { value: new T.Vector4(0, 0, 0, 0) }, gnd: { value: ground }, sd: { value: sun }, disc: { value: disc }, hz: { value: new T.Vector4(...(j.horizon || [0, 0, 0]), j.horizon ? 1 : 0) }, hzT: { value: j.haze || 0.6 } },
       vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
-      fragmentShader: `uniform sampler2D t; uniform float r, a, gain, lo; uniform vec4 over; uniform vec3 gnd, sd, disc; uniform vec4 hz; varying vec3 d;
+      fragmentShader: `uniform sampler2D t; uniform float r, a, gain, lo; uniform vec4 over; uniform vec3 gnd, sd, disc; uniform vec4 hz; uniform float hzT; varying vec3 d;
         void main(){ vec3 n = normalize(d); float el = degrees(asin(clamp(n.y, -1.0, 1.0))); vec2 uv = vec2(fract((atan(n.x, -n.z) + a) / 6.2831853 + 0.5), clamp((el - lo) / (90.0 - lo), 0.002, 0.998));
-          vec3 c = textureLod(t, uv, 0.0).rgb; c = pow(c, vec3(2.4)) * r; c = mix(c, hz.rgb, hz.a * (1.0 - smoothstep(-0.3, 0.6, el))); c = mix(c, gnd, 1.0 - smoothstep(lo * 0.9, -1.0, el));
+          vec3 c = textureLod(t, uv, 0.0).rgb; c = pow(c, vec3(2.4)) * r; c = mix(c, hz.rgb, hz.a * (1.0 - smoothstep(-0.3, hzT, el))); c = mix(c, gnd, 1.0 - smoothstep(lo * 0.9, -1.0, el));
           float k = dot(n, sd); c += disc * (smoothstep(0.99985, 0.99996, k) * 60.0 + pow(max(k, 0.0), 900.0) * 1.6 + pow(max(k, 0.0), 60.0) * 0.12);
           vec3 wc = over.rgb * mix(0.35, 4.2, pow(clamp(n.y * 0.5 + 0.5, 0.0, 1.0), 2.6)); gl_FragColor = vec4(mix(c * gain, wc, over.a), 1.0); }`,
     });
@@ -615,7 +615,7 @@ void ground(){
   c7.light = (S, o) => {
     const sc = S.scene;
     const p = models["sky_" + o.sky];
-    const j = o.horizon ? { ...p.json, horizon: o.fog || p.json.fog } : p.json; // horizon: nothing but haze down there
+    const j = o.horizon ? { ...p.json, horizon: o.fog || p.json.fog, haze: o.haze } : p.json; // horizon: nothing but haze down there
     const rot = o.rot || 0;
     const tex = p.img.sky;
     tex.colorSpace = T.NoColorSpace;
