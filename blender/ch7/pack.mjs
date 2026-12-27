@@ -11,9 +11,9 @@ const { ALL_EXTENSIONS, EXTMeshoptCompression } = await import(req.resolve("@glt
 const { dedup, weld, quantize, reorder, prune } = await import(req.resolve("@gltf-transform/functions"));
 const { MeshoptEncoder, MeshoptDecoder } = await import(req.resolve("meshoptimizer"));
 const OUT = process.env.C7_OUT || "/home/user/blend/out";
-const DST = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../assets/ch7");
+const DST = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../assets");
 const PY = process.env.BPY || "/home/user/blend/v3.13/bin/python";
-fs.mkdirSync(DST, { recursive: true });
+const dir = (n) => path.join(DST, /^(tex_|sky_)?z_/.test(n) ? "ch8" : "ch7");
 
 function webp(src, q, size) {
   const t = `/tmp/c7_${process.pid}_${Math.random().toString(36).slice(2)}.webp`;
@@ -25,7 +25,7 @@ function webp(src, q, size) {
 }
 const write = (name, o) => {
   const s = `C7PACK(${JSON.stringify(name)},${JSON.stringify(o)});\n`;
-  fs.writeFileSync(path.join(DST, name + ".js"), s);
+  fs.writeFileSync(path.join(dir(name), name + ".js"), s);
   console.log("PACK", name, Math.round(s.length / 1024), "KB");
 };
 

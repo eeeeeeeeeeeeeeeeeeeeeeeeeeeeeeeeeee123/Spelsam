@@ -27,8 +27,9 @@
     return scripts[url];
   }
   // an asset pack: the script tag is not kept, so a dropped pack can simply be loaded again
+  const where = (name) => `assets/${/^(tex_|sky_)?z_/.test(name) ? "ch8" : "ch7"}/${name}.js`;
   async function asset(name) {
-    const url = `assets/ch7/${name}.js`;
+    const url = where(name);
     await script(url);
     delete scripts[url];
     document.head.querySelectorAll("script").forEach((x) => x.src.includes(url) && x.remove());
@@ -636,6 +637,26 @@ void ground(){
     post.u.expo.value = S.expo = o.expo ?? 1;
     return S;
   };
+  // a world without a sky: all light was baked in Blender, plus the lamps you add yourself
+  c7.indoor = (S, o = {}) => {
+    const sc = S.scene;
+    sc.background = new T.Color(0);
+    sc.fog = new T.FogExp2(0, o.density ?? 0.01);
+    sc.fog.color.setRGB(...(o.fog || [0.01, 0.012, 0.014]), T.LinearSRGBColorSpace);
+    fogChunks(new T.Vector3(0, 1, 0), [0, 0, 0], 0, 0);
+    S.sunDir = new T.Vector3(0, 1, 0);
+    post.u.expo.value = S.expo = o.expo ?? 1;
+    return S;
+  };
+  // reflections of the room itself, seen from one spot
+  c7.roomEnv = (S, x, y, z, k = 1) => {
+    S.env?.dispose();
+    S.env = pmrem.fromScene(S.scene, 0, 0.05, 200, { size: 128, position: new T.Vector3(x, y, z) });
+    S.scene.environment = S.env.texture;
+    S.scene.environmentIntensity = k;
+  };
+  c7.packedNormal = (m) => packedNormal(m);
+  c7.where = where;
   // haze that gets warmer towards the sun and thinner higher up
   function fogChunks(sun, glow, fall, base) {
     const C = T.ShaderChunk;
@@ -964,7 +985,7 @@ void ground(){
       if (o.isInstancedMesh) o.dispose();
       if (o.material) for (const m of [].concat(o.material)) m.dispose();
     });
-    S.own.forEach((x) => x.dispose());
+    S.own.forEach((x) => (typeof x === "function" ? x() : x.dispose()));
     S.env?.dispose();
     S.sun?.shadow.dispose?.();
   }
@@ -1000,7 +1021,7 @@ void ground(){
       const l = document.createElement("link");
       l.rel = "prefetch";
       l.as = "script";
-      l.href = `assets/ch7/${f}.js${VER}`;
+      l.href = where(f) + VER;
       document.head.appendChild(l);
     }
   }
