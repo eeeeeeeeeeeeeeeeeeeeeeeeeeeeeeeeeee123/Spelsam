@@ -616,11 +616,11 @@ void ground(){
       depthWrite: false,
       depthTest: false,
       fog: false,
-      uniforms: { t: { value: tex }, r: { value: j.range }, lo: { value: j.lo }, a: { value: rot }, gain: { value: 1 }, over: { value: new T.Vector4(0, 0, 0, 0) }, gnd: { value: ground }, sd: { value: sun }, disc: { value: disc }, hz: { value: new T.Vector4(...(j.horizon || [0, 0, 0]), j.horizon ? 1 : 0) }, hzT: { value: j.haze || 0.6 } },
+      uniforms: { t: { value: tex }, r: { value: j.range }, lo: { value: j.lo }, a: { value: rot }, gain: { value: 1 }, over: { value: new T.Vector4(0, 0, 0, 0) }, gnd: { value: ground }, sd: { value: sun }, disc: { value: disc }, hz: { value: new T.Vector4(...(j.horizon || [0, 0, 0]), j.horizon ? 1 : 0) }, hzT: { value: j.haze || 0.6 }, til: { value: 0 }, warm: { value: new T.Vector3(1, 1, 1) } },
       vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
-      fragmentShader: `uniform sampler2D t; uniform float r, a, gain, lo; uniform vec4 over; uniform vec3 gnd, sd, disc; uniform vec4 hz; uniform float hzT; varying vec3 d;
-        void main(){ vec3 n = normalize(d); float el = degrees(asin(clamp(n.y, -1.0, 1.0))); vec2 uv = vec2(fract((atan(n.x, -n.z) + a) / 6.2831853 + 0.5), clamp((el - lo) / (90.0 - lo), 0.002, 0.998));
-          vec3 c = textureLod(t, uv, 0.0).rgb; c = pow(c, vec3(2.4)) * r; c = mix(c, hz.rgb, hz.a * (1.0 - smoothstep(-0.3, hzT, el))); c = mix(c, gnd, 1.0 - smoothstep(lo * 0.9, -1.0, el));
+      fragmentShader: `uniform sampler2D t; uniform float r, a, gain, lo; uniform vec4 over; uniform vec3 gnd, sd, disc; uniform vec4 hz; uniform float hzT, til; uniform vec3 warm; varying vec3 d;
+        void main(){ vec3 n = normalize(d); float el = degrees(asin(clamp(n.y, -1.0, 1.0))); float e2 = el + til * exp(-max(el, 0.0) / 9.0); vec2 uv = vec2(fract((atan(n.x, -n.z) + a) / 6.2831853 + 0.5), clamp((e2 - lo) / (90.0 - lo), 0.002, 0.998));
+          vec3 c = textureLod(t, uv, 0.0).rgb; c = pow(c, vec3(2.4)) * r; c = mix(c, hz.rgb, hz.a * (1.0 - smoothstep(-0.3, hzT, el))); c *= mix(vec3(1.0), warm, exp(-max(el, 0.0) / 16.0)); c = mix(c, gnd, 1.0 - smoothstep(lo * 0.9, -1.0, el));
           float k = dot(n, sd); c += disc * (smoothstep(0.99985, 0.99996, k) * 60.0 + pow(max(k, 0.0), 900.0) * 1.6 + pow(max(k, 0.0), 60.0) * 0.12);
           vec3 wc = over.rgb * mix(0.35, 4.2, pow(clamp(n.y * 0.5 + 0.5, 0.0, 1.0), 2.6)); gl_FragColor = vec4(mix(c * gain, wc, over.a), 1.0); }`,
     });
@@ -652,6 +652,8 @@ void ground(){
     const es = new T.Scene();
     const d2 = new T.Mesh(dome.geometry, skyMat(tex, j, rot, gnd, v, new T.Vector3()));
     d2.material.uniforms.gain = dome.material.uniforms.gain;
+    // til: lift the painted horizon out of sight (degrees), warm: colour of the air low above the ground
+    for (const m of [dome.material, d2.material]) (m.uniforms.til.value = o.til || 0), o.warm && m.uniforms.warm.value.set(...o.warm);
     if (o.over) for (const m of [dome.material, d2.material]) m.uniforms.over.value.set(...o.over);
     d2.frustumCulled = false;
     es.add(d2);

@@ -498,6 +498,49 @@
         ctx.lineTo(s ? W + 20 : -20, Ht + 20);
         ctx.fill();
       }
+    } else if (soort === "slaap") {
+      // looking through your eyelashes
+      for (const q of [0, 1]) {
+        const g = ctx.createLinearGradient(0, q ? Ht : 0, 0, q ? Ht * 0.52 : Ht * 0.44);
+        g.addColorStop(0, "#1a0d08");
+        g.addColorStop(0.8, "#0c0604");
+        g.addColorStop(1, "rgba(8,4,3,0.85)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(-20, q ? Ht + 20 : -20);
+        ctx.lineTo(W + 20, q ? Ht + 20 : -20);
+        ctx.lineTo(W + 20, Ht * 0.5);
+        ctx.quadraticCurveTo(W / 2, q ? Ht * 0.80 : Ht * 0.10, -20, Ht * 0.5);
+        ctx.fill();
+      }
+    } else if (soort === "krant") {
+      // behind a newspaper
+      const y0 = Ht * 0.40 + 4 * sin(S.t * 1.1) + (1 - k) * Ht * 0.6;
+      ctx.translate(W / 2, y0);
+      ctx.rotate(0.012 * sin(S.t * 0.8));
+      for (const q of [-1, 1]) {
+        const g = ctx.createLinearGradient(0, 0, q * W * 0.46, 0);
+        g.addColorStop(0, "#a9a496");
+        g.addColorStop(0.12, "#d9d4c4");
+        g.addColorStop(1, "#c4bfae");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, 8), ctx.lineTo(q * W * 0.46, -4), ctx.lineTo(q * W * 0.48, Ht), ctx.lineTo(0, Ht);
+        ctx.fill();
+        ctx.fillStyle = "#6a665c";
+        for (let i = 0; i < 26; i++) for (let c = 0; c < 3; c++) if (!(q > 0 && i < 9) && !(q < 0 && c === 1 && i > 5 && i < 15)) ctx.fillRect(q * W * (0.06 + c * 0.135) - (q < 0 ? W * 0.115 : 0), 44 + i * 9, W * (0.115 - 0.02 * ((i * 7 + c) % 4 === 0)), 2.6);
+        ctx.fillStyle = "#8d887b";
+        if (q < 0) ctx.fillRect(-W * 0.31, 98, W * 0.115, 82);
+      }
+      ctx.fillStyle = "#23211c";
+      ctx.textAlign = "center";
+      ctx.font = "bold 21px Georgia, serif";
+      ctx.fillText("De Dorpsbode", -W * 0.24, 30);
+      ctx.font = "bold 17px Georgia, serif";
+      ctx.fillText("BEWONER (89) WÉÉR ZOEK", W * 0.25, 38);
+      ctx.font = "13px Georgia, serif";
+      ctx.fillText("“Hij is slimmer dan hij eruitziet,”", W * 0.25, 62);
+      ctx.fillText("zegt de directeur van Huize Avondrood", W * 0.25, 80);
     } else if (soort === "kast") {
       // louvres in the door
       ctx.fillStyle = "#070504";
@@ -684,6 +727,25 @@
     if (S.me.hid) S.me.eruit();
     H.say(w.naam, zin || pick(PAK), 2300, "#ff9a7a");
     L.lose(`${c7.naam(w.naam)} heeft je betrapt.`, 2.5);
+  };
+  // sitting down on the seat of your walking frame: rolzit in update(), rolzitActie in action()
+  c7.rolzit = (dt, S, eye = 1.5) => {
+    const f = S.me;
+    S.zitk = c7.ease(S.zitk || 0, S.zit ? 1 : 0, 4, dt);
+    f.o.eye = eye - 0.34 * S.zitk;
+    if (S.zit && (S.zit += dt) > 1 && (G.held.up || G.held.down)) S.zit = 0;
+    return !!S.zit;
+  };
+  c7.rolzitActie = (S) => {
+    const f = S.me;
+    if (S.zit) return S.zit > 0.5 && (S.zit = 0), true;
+    if (f.hid || f.act) return false;
+    if (f.v < 1.2 || S.adem < 0.6) {
+      S.zit = 0.01;
+      f.vx = f.vz = 0;
+      c7.once(S, "zit", "Hè hè.", "Even zitten. Lopen of spatie = weer opstaan.", 2000, "#a8c8d8");
+    }
+    return true;
   };
   c7.naam = (s) => s[0] + s.slice(1).toLowerCase().replace(/ (\w)/g, (m, a) => " " + a.toUpperCase());
   // back to a clean start
