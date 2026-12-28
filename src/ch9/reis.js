@@ -7,7 +7,7 @@
   // ------------------------------------------------------------------ people
   // Every kind of person is five instanced meshes (body, arms, legs), however many there are.
   c7.Folk = class {
-    constructor(S, names, max = 40) {
+    constructor(S, names, max = 40, o = {}) {
       const T = c7.T;
       this.S = S;
       this.all = [];
@@ -39,7 +39,7 @@
       this.q = new T.Quaternion();
       this.v = new T.Vector3();
       this.one = new T.Vector3(1, 1, 1);
-      S.scene.add(this.g);
+      (o.parent || S.scene).add(this.g);
     }
     // pose: loop (walk), ren (run), staan, zwaai (wave), hoera, bang (hands on the head), zit, val (on the ground)
     add(o) {
@@ -67,13 +67,14 @@
             const L = part.limb[4] === "L" ? 1 : -1;
             let rx = 0;
             let rz = 0;
-            if (part.limb.startsWith("_leg")) rx = s * amp * L;
+            if (part.limb.startsWith("_leg")) rx = p.pose === "zit" ? 1.42 + 0.06 * sin(t * 1.7 + p.ph + L) : s * amp * L;
             else {
               rx = -s * amp * 0.8 * L;
               if (p.pose === "zwaai" && L < 0) (rx = 2.7), (rz = 0.35 + 0.35 * sin(t * 7 + p.ph));
               if (p.pose === "hoera") (rx = 2.75 + 0.25 * sin(t * 9 + p.ph)), (rz = -L * 0.3);
               if (p.pose === "bang") (rx = 2.3 + 0.15 * s * L), (rz = L * 0.45);
               if (p.pose === "staan") rx = 0.04 * sin(t * 1.3 + p.ph);
+              if (p.pose === "zit") (rx = 0.75), (rz = L * 0.1);
               if (p.arm !== undefined && L < 0) (rx = p.arm), (rz = p.armZ || 0);
               if (p.armL !== undefined && L > 0) (rx = p.armL), (rz = p.armLZ || 0);
             }
