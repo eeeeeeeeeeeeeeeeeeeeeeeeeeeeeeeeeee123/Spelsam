@@ -1,9 +1,10 @@
 (() => {
   const MAX_HEARTS = 3;
+  // Numbered from 0 on the screen, so that a chapter ends at ten times its number (8 = 80 years).
   const CHAPTERS = [
     {
-      name: "Hoofdstuk 1: Van zaadcel tot baby",
-      short: "H1",
+      name: "Hoofdstuk 0: Van zaadcel tot baby",
+      short: "H0",
       levels: [G.level1, G.level2, G.level3, G.level4, G.level5, G.level6, G.level7, G.level8, G.level9],
       win: {
         title: "Je bent geboren! 🎉",
@@ -12,8 +13,8 @@
       },
     },
     {
-      name: "Hoofdstuk 2: Opgroeien (1–10 jaar)",
-      short: "H2",
+      name: "Hoofdstuk 1: Opgroeien (1–10 jaar)",
+      short: "H1",
       levels: [G.c2level1, G.c2level2, G.c2level3, G.c2level4, G.c2level5, G.c2level6, G.c2level7, G.c2level8, G.c2level9, G.c2level10],
       win: {
         title: "Je hebt je diploma! 🎓",
@@ -22,8 +23,8 @@
       },
     },
     {
-      name: "Hoofdstuk 3: Tiener (11–20 jaar)",
-      short: "H3",
+      name: "Hoofdstuk 2: Tiener (11–20 jaar)",
+      short: "H2",
       levels: [G.c3level1, G.c3level2, G.c3level3, G.c3level4, G.c3level5, G.c3level6, G.c3level7, G.c3level8, G.c3level9, G.c3level10],
       win: {
         title: "Volwassen! 🎉",
@@ -32,8 +33,8 @@
       },
     },
     {
-      name: "Hoofdstuk 4: Volwassen (21–30 jaar)",
-      short: "H4",
+      name: "Hoofdstuk 3: Volwassen (21–30 jaar)",
+      short: "H3",
       levels: [G.c4level1, ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G.careerSlot(n))],
       win: {
         get title() {
@@ -48,8 +49,8 @@
       },
     },
     {
-      name: "Hoofdstuk 5: Superkrachten (31–40 jaar)",
-      short: "H5",
+      name: "Hoofdstuk 4: Superkrachten (31–40 jaar)",
+      short: "H4",
       levels: [G.c5level1, ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G.sideSlot(n))],
       win: {
         get title() {
@@ -66,8 +67,8 @@
       },
     },
     {
-      name: "Hoofdstuk 6: Tijdreis-krijgers (41–50 jaar)",
-      short: "H6",
+      name: "Hoofdstuk 5: Tijdreis-krijgers (41–50 jaar)",
+      short: "H5",
       levels: [G.c6level1, ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G.warriorSlot(n))],
       win: {
         get title() {
@@ -83,8 +84,8 @@
       },
     },
     {
-      name: "Hoofdstuk 7: Midlifecrisis (51–60 jaar)",
-      short: "H7",
+      name: "Hoofdstuk 6: Midlifecrisis (51–60 jaar)",
+      short: "H6",
       levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G["c7level" + n]).filter(Boolean),
       win: {
         title: "Gefeliciteerd, 60 jaar! 🎂",
@@ -93,8 +94,8 @@
       },
     },
     {
-      name: "Hoofdstuk 8: Zombies in Huize Avondrood (61–70 jaar)",
-      short: "H8",
+      name: "Hoofdstuk 7: Zombies in Huize Avondrood (61–70 jaar)",
+      short: "H7",
       levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G["c8level" + n]).filter(Boolean),
       win: {
         title: "Gefeliciteerd, 70 jaar! 🎂",
@@ -103,13 +104,13 @@
       },
     },
     {
-      name: "Hoofdstuk 9: Wereldreis met Henk (71–80 jaar)",
-      short: "H9",
+      name: "Hoofdstuk 8: Wereldreis met Henk (71–80 jaar)",
+      short: "H8",
       levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G["c9level" + n]).filter(Boolean),
       win: {
         title: "Gefeliciteerd, 80 jaar! 🎂",
         emoji: "🌍",
-        text: "Tien landen, tien rampen, en Henk heeft overal over het eten geklaagd. Je paspoort is vol en je stad is droog. De volgende vakantie wordt gewoon een huisje op de Veluwe.",
+        text: "Tien landen, tien rampen, en Henk heeft overal over het eten geklaagd. Je paspoort is vol en je stad is droog. Thuis vergeet je wel steeds vaker het gas uit te zetten. Je familie maakt zich zorgen… en Huize Avondrood heeft weer een kamer vrij.",
       },
     },
   ];
@@ -209,7 +210,7 @@
     $("baby").textContent = w.emoji;
     $("winText").textContent = w.text;
     $("nextChapterBtn").classList.toggle("hidden", chapter === CHAPTERS.length - 1);
-    $("nextChapterBtn").textContent = `Door naar hoofdstuk ${chapter + 2}`;
+    $("nextChapterBtn").textContent = `Door naar hoofdstuk ${chapter + 1}`;
     showScreen("win");
     startConfetti();
   }
@@ -220,7 +221,7 @@
     $("introDone").textContent = `Level ${levelIndex} gehaald!`;
     $("introTitle").textContent = level().title;
     $("introText").innerHTML = level().intro;
-    G.c9map?.(CHAPTERS[chapter].short === "H9" ? levelIndex : -1);
+    G.c9map?.(level() === G["c9level" + (levelIndex + 1)] ? levelIndex : -1);
     showScreen("intro");
   }
 
