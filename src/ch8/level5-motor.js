@@ -21,7 +21,7 @@
   G.c8level5 = c7.level({
     title: "Level 5: Dwars door de horde (65 jaar)",
     intro: `Eindelijk pensioen! En je hebt je oude motor nog. Aan het eind van de snelweg vertrekt het <b>veerpont</b> naar de overkant. Henk zit achterop.<br>
-      <b>↑</b> gas · <b>↓</b> remmen · <b>← →</b> sturen · <b>spatie</b> = <b>slaan met je wandelstok</b>, naar de kant waar er een staat.<br>
+      <b>↑</b> gas · <b>↓</b> remmen, en als je stilstaat <b>achteruit</b> · <b>← →</b> sturen · <b>spatie</b> = <b>slaan met je wandelstok</b>, naar de kant waar er een staat.<br>
       Rijd om de wrakken heen. Hangt er een zombie aan je motor? <b>Meteen slaan!</b> En blijf rijden: achter je komt de hele horde.`,
     next: "c8level6",
     needs: { tex: ["asphalt", "grass", "dirt", "leather", "fabric", "bark", "concrete", "wood", "water", "z_staal", "z_golf", "z_baksteen", "z_stoppel"], packs: ["bike", "level4", "flora", "cars", "z_level4", "z_level5", "z_massa", "z_bloed", "z_wapens", "z_los", ...new Set([...NAMES, ...FULL])].map((n) => (["arbeider", "zakenman", "loopster", "boer", "kassa", "dikke", "winter"].includes(n) ? "z_" + n : n)), sky: "z_dageraad" },
@@ -446,6 +446,26 @@
       this.arm(1, S);
       this.view(dt, S, t);
     },
+    // standing still and still holding the brake: you push the bike back with your feet
+    reverse(dt, S) {
+      const r = S.r;
+      const b = S.bike;
+      const want = G.held.down && !G.held.up && !S.air && !S.slide && !(S.stop > 0) && S.h < 0.05 && b.v < 0.4;
+      S.backT = want ? (S.backT || 0) + dt : 0;
+      S.bv = c7.ease(S.bv || 0, S.backT > 0.2 ? 3.6 : 0, want ? 3 : 12, dt);
+      if (!want || S.backT <= 0.2) return false;
+      b.v = 0;
+      const st = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
+      const s0 = r.s;
+      const d0 = r.d;
+      const hit = () => S.obst.some((o) => !o.low && abs(r.s - o.s) < o.l + 0.95 && abs(r.d - o.d) < o.w + 0.4);
+      r.s = Math.max(6, r.s - S.bv * dt);
+      if (hit()) ((r.s = s0), (S.bv = 0));
+      r.d = c7.clamp(r.d + st * S.bv * 0.55 * dt, -7.2, 7.2);
+      if (hit()) r.d = d0;
+      r.psi = c7.ease(r.psi, -st * 0.12, 3, dt);
+      return true;
+    },
     ride(dt, S, on) {
       const r = S.r;
       const b = S.bike;
@@ -457,6 +477,7 @@
       }
       const os = r.s;
       const od = r.d;
+      if (on && this.reverse(dt, S)) return;
       if (S.air) {
         r.s += b.v * dt;
         S.vy -= 7.6 * dt;
@@ -618,8 +639,8 @@
       const g = c7.clamp((S.gap || 150) / 150, 0, 1);
       H.bar(ctx, 20, 66, 120, "VOORSPRONG", g, g > 0.3 ? "#8ac8ff" : "#ff6a55", g < 0.3);
       H.bar(ctx, G.W / 2 - 90, 24, 180, `VEERPONT ${(Math.max(0, END - r.s) / 1000).toFixed(1).replace(".", ",")} km`, c7.clamp(r.s / END, 0, 1), "#ffd98a");
-      c7.speedo(ctx, S.bike.v);
-      H.hint(ctx, S.grab ? "SPATIE = van je motor af slaan!" : "↑ gas · ← → sturen · spatie = slaan");
+      c7.speedo(ctx, S.bike.v > 0.4 ? S.bike.v : S.bv || 0);
+      H.hint(ctx, S.grab ? "SPATIE = van je motor af slaan!" : S.bike.v < 1 && S.r.s > 40 ? "↑ gas · ↓ = achteruit" : "↑ gas · ↓ rem · ← → sturen · spatie = slaan");
     },
     status: (S) => `🏍 Geraakt: ${S.kills}`,
     stop(S) {
