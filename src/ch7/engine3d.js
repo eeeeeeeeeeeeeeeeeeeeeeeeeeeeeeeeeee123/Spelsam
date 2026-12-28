@@ -378,7 +378,6 @@
       s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", PACK_ROUGH).replace("#include <normal_fragment_maps>", PACK_NORM);
     });
   }
-  c7.packedNormal = packedNormal;
   // several small shader changes on one material
   function hook(m, key, fn) {
     if (!m.hooks) {
