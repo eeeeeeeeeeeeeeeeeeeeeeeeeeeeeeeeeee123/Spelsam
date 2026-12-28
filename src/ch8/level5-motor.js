@@ -497,7 +497,7 @@
         r.psi *= -0.2;
       }
       for (const o of S.obst) {
-        if (S.h > (o.low ? 0.05 : 1.15)) continue;
+        if (S.slide || S.h > (o.low ? 0.05 : 1.15)) continue;
         if (abs(r.s - o.s) < o.l + 0.85 && abs(r.d - o.d) < o.w + 0.36) {
           const from = abs(os - o.s) < o.l + 0.85 && abs(od - o.d) > o.w + 0.33; // came in from the side
           if (from) {
@@ -519,10 +519,11 @@
             b.v = 0;
             S.stop = 0.5;
             // put the bike beside it, so that you can go on
-            const L = o.d - o.w - 0.9;
-            const Rr = o.d + o.w + 0.9;
-            const want = Rr > 7.6 ? L : L < -7.6 ? Rr : abs(r.d - L) < abs(r.d - Rr) ? L : Rr;
-            S.slide = { d: want, t: 0.7 };
+            // (the nearest gap that no other wreck stands in, also not a bit further on)
+            const free = (d) => S.obst.every((k) => k.low || k.s + k.l < r.s - 1 || k.s - k.l > o.s + o.l + 4 || abs(k.d - d) > k.w + 0.7);
+            let want = null;
+            for (let i = 1; i < 80 && want === null; i++) for (const d of [r.d - i * 0.2, r.d + i * 0.2]) if (want === null && abs(d) < 7.2 && free(d)) want = d;
+            S.slide = { d: want ?? r.d - Math.sign(r.d) * 2, t: 0.75 };
             r.psi = 0;
           }
         }
@@ -539,7 +540,7 @@
       const u = c7.post.u;
       S.safe -= dt;
       // get your breath back
-      if ((S.calm = (S.calm || 0) + dt) > 2.5) S.hp = Math.min(100, S.hp + dt * 2);
+      if ((S.calm = (S.calm || 0) + dt) > 3 && S.hp < 60) S.hp = Math.min(60, S.hp + dt * 2.5);
       S.blowT = Math.max(0, S.blowT - dt);
       S.splat = Math.max(0, S.splat - dt * 0.35);
       this.ride(dt, S, true);

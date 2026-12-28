@@ -744,7 +744,7 @@
       if (S.inv <= 0 && !auto)
         for (const b of S.obst) {
           if (p.y > b.h + 1.2 || abs(p.x - b.x) > b.hx + 2.2 || abs(p.z - b.z) > b.hz + 2.2) continue;
-          S.hull -= 20;
+          S.hull -= 25;
           S.inv = 2.6;
           S.bump = c7.clamp((b.h + 9 - p.y) / 22, 0.5, 2.6);
           S.shake = 2.4;
@@ -963,7 +963,7 @@
         if (over && !S.on && !hi && S.med > 5) H.text(ctx, "SPATIE = SPROEIEN!", W / 2, 84, 19, "#9fffb0", "center", 800);
         else if (over && hi) H.text(ctx, "LAGER! ↓", W / 2, 84, 19, "#ffb070", "center", 800);
       }
-      if (S.warn && sin(t * 20) > -0.3) H.text(ctx, "↑ OMHOOG!", W / 2, 150, 26, "#ff5a48", "center", 800);
+      if (S.warn) H.text(ctx, "↑ OMHOOG!", W / 2, 150, 26, "#ff5a48", "center", 800);
     },
     status: (S) => (S.phase === "feest" ? "🎂 Blaas de kaarsjes uit" : `💚 ${S.zones ? S.zones.filter((z) => z.done).length : 0} / 7 plekken genezen`),
   });

@@ -20,9 +20,9 @@
       c7.house(S, "z_level1", {});
       const P = S.spots;
       S.gore = new c7.Gore(S);
-      S.horde = new c7.Horde(S, { blob: true, dmg: 11, maxAttack: 2, reach: 1.4 });
+      S.horde = new c7.Horde(S, { stun: 0.5, blob: true, dmg: 11, maxAttack: 2, reach: 1.4 });
       S.horde.onKill = () => S.onKill?.();
-      S.me = new c7.Fps(S, { arms: ["stok"], extra: ["lamp"], lamp: 26, lampOff: true, x: P.start[0], z: P.start[1], yaw: P.start[2] });
+      S.me = new c7.Fps(S, { arms: ["stok"], extra: ["lamp"], lamp: 26, lampOff: true, soft: 1.35, x: P.start[0], z: P.start[1], yaw: P.start[2] });
       S.me.heal = 7;
       const D = P.deuren;
       S.doors = {
@@ -34,8 +34,8 @@
       };
       S.loot = new c7.Loot(S);
       const heal = () => {
-        S.me.hp = Math.min(100, S.me.hp + 50);
-        H.say("EHBO-koffer", "+50 gezondheid", 1300, "#9fe8a8");
+        S.me.hp = Math.min(100, S.me.hp + 35);
+        H.say("EHBO-koffer", "+35 gezondheid", 1300, "#9fe8a8");
       };
       for (const [x, z] of P.ehbo) S.loot.add({ model: "ehbo", x, z, up: 0.5, got: heal, col: [0.5, 0.2, 0.18] });
       S.key = S.loot.add({ model: "sleutel", x: P.sleutel[0], z: P.sleutel[1], up: 0.95, scale: 2.2, r: 1.5, got: () => S.gotKey() });
@@ -95,10 +95,9 @@
       const f = S.me;
       const Z = S.horde;
       const P = S.spots;
-      // lamps that hum and flicker, and later on hardly any light at all
-      const fl = Math.sin(t * 47) * Math.sin(t * 13.7) > 0.86 || (Math.sin(t * 0.9) > 0.97 && Math.sin(t * 60) > 0) ? 0.55 : 1;
+      // the lamps burn quietly, and later on there is hardly any light at all
       if (S.dark) S.dark = Math.min(1, S.dark + dt * 1.5);
-      const want = S.dark ? 0.13 + 0.05 * Math.sin(t * 3) : fl;
+      const want = S.dark ? 0.2 : 1;
       S.lk.value = c7.ease(S.lk.value, want, S.dark ? 6 : 40, dt);
       f.update(dt);
       Z.update(dt, f);

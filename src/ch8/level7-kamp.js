@@ -191,7 +191,7 @@
         S.killed++;
         if (q.gun) q.gun.visible = false;
       };
-      S.me = new c7.Fps(S, { arms: ["scherp"], floor: () => UP, low: 0, heal: 8, noise: 0, aim: 150, duck: 1.15, pitch: -0.09, mouseK: () => (S.zoom > 0.5 ? 0.3 : 1) });
+      S.me = new c7.Fps(S, { arms: ["scherp"], floor: () => UP, low: 0, heal: 8, soft: 0.9, noise: 0, aim: 150, duck: 1.15, pitch: -0.09, mouseK: () => (S.zoom > 0.5 ? 0.3 : 1) });
       const sp = c7.pack("z_bloed").img.spat;
       const dust = c7.pack("common").img.sprites;
       S.fx = new c7.Particles(S, { max: 420, img: sp, grid: 4, add: true, near: 0.3, order: 8 });
@@ -538,7 +538,7 @@
         if (S.left <= 0 && !busy && S.horde.all.length <= (S.wave === 2 ? 3 : 0)) {
           if (S.wave < 2) {
             S.pause = 4.5;
-            f.hp = Math.min(100, f.hp + 30);
+            f.hp = Math.min(100, f.hp + 20);
             H.say(["Even rust…", "Dat was het busje"][S.wave], "Henk: “Laden, laden, laden!”", 2600, "#9fe8a8");
           } else if (!S.flee) {
             // all that noise has drawn something else
@@ -578,7 +578,7 @@
       const [x, y, z] = S.fireAt;
       if (R() < dt * 14) S.fx.add({ x: x + (R() - 0.5) * 0.4, y, z: z + (R() - 0.5) * 0.4, vy: 0.9 + R() * 0.6, life: 0.6, size: 0.15, grow: 0.3, col: [1.6, 0.7, 0.2], a: 0.6, cell: 12 + ((R() * 4) | 0), fadeIn: 0.1 });
       if (R() < dt * 3) S.smoke.add({ x, y: 1.4, z, vx: 0.3, vy: 1.1, life: 5, size: 0.25, grow: 0.5, col: [0.3, 0.3, 0.3], a: 0.2, cell: (R() * 4) | 0, fadeIn: 0.3 });
-      S.glow.intensity = 9 + 3 * sin(t * 11) * sin(t * 7.3);
+      S.glow.intensity = 9 + 0.6 * sin(t * 2.6);
       S.boomL.intensity *= Math.exp(-dt * 6);
       S.fx.update(dt);
       S.smoke.update(dt);

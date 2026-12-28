@@ -138,6 +138,8 @@
   };
 
   // ------------------------------------------------------------------ the player
+  const REST = 50; // as far as you get by resting
+  const HARD = 1.3; // how hard everything hits you
   c7.Fps = class {
     // o: { x, z, yaw, arms: ["stok"], eye, floor, speed, lamp }
     constructor(S, o = {}) {
@@ -311,9 +313,9 @@
       this.bob += this.v * dt * 2.35;
       this.quiet = (this.v < 1.6 && !this.run) || sneak;
       this.y = c7.ease(this.y, this.floor(this.x, this.z), 14, dt);
-      // health comes back when you catch your breath
+      // out of breath you get a little better, but never above half: the rest has to come out of a first-aid kit
       this.safe += dt;
-      if (this.safe > 3.5 && !this.dead) this.hp = Math.min(100, this.hp + dt * (this.o.heal ?? 7));
+      if (this.safe > 5 && !this.dead && this.hp < REST) this.hp = Math.min(REST, this.hp + dt * (this.o.heal ?? 7) * 0.5);
       this.hurtT = Math.max(0, this.hurtT - dt);
       this.cool -= dt;
       this.raise = Math.min(1, (this.raise || 0) + dt * 3.2);
@@ -411,7 +413,7 @@
       this.recoil = 1.1 * w.kick;
       this.rise = 0.5 * w.kick;
       S.shake = Math.max(S.shake, 0.6 * w.kick);
-      this.flash.intensity = 60;
+      this.flash.intensity = 34;
       const got = new Map();
       let any = false;
       for (let i = 0; i < w.pellets; i++) {
@@ -467,7 +469,7 @@
     burn(dt) {
       const S = this.S;
       const w = this.w;
-      this.flash.intensity = 34 + R() * 16;
+      this.flash.intensity = 30;
       const m = this.muzzle();
       this.bt = (this.bt || 0) + dt;
       while (this.bt > 0.011) {
@@ -566,7 +568,7 @@
     }
     hurt(d, from) {
       if (this.dead || this.S.ended) return;
-      this.hp -= d * (this.o.soft ?? 1);
+      this.hp -= d * HARD * (this.o.soft ?? 1);
       this.safe = 0;
       this.hurtT = 0.5;
       this.hurtS = R() < 0.5 ? 1 : -1;

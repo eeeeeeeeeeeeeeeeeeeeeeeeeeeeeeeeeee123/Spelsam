@@ -178,9 +178,9 @@ float sw(vec2 q){ return 1.15 * sin(q.x * 0.075 + uT * 0.85 + 0.6 * sin(q.y * 0.
         brug: new c7.Door(S, { x: P.brug[0], z: P.brug[1], y: Y3, ax: "x", w: 1.1, model: "staaldeur", ang: -1.7, speed: 2 }),
       };
       S.gore = new c7.Gore(S, { floor: fl });
-      S.horde = new c7.Horde(S, { blob: true, dmg: 10, maxAttack: 2, reach: 1.4, floor: fl });
+      S.horde = new c7.Horde(S, { stun: 0.5, blob: true, dmg: 10, maxAttack: 2, reach: 1.4, floor: fl });
       S.horde.onKill = (q) => q.kap && S.dropKey(q);
-      S.me = new c7.Fps(S, { arms: ["stok", "bijl", "geweer"], extra: ["lamp"], lamp: 26, heal: 8, floor: float });
+      S.me = new c7.Fps(S, { arms: ["stok", "bijl", "geweer"], extra: ["lamp"], lamp: 26, heal: 8, floor: float, soft: 1.3 });
       const f = S.me;
       const Lo = (S.loot = new c7.Loot(S));
       const arm = (n, txt) => () => {
@@ -191,7 +191,7 @@ float sw(vec2 q){ return 1.15 * sin(q.x * 0.075 + uT * 0.85 + 0.6 * sin(q.y * 0.
       Lo.add({ pack: "z_wapens", model: "bijl", x: P.bijl[0], z: P.bijl[1], up: 1.35, scale: 0.9, r: 1.5, got: arm("bijl", "Een brandbijl!") });
       Lo.add({ pack: "z_wapens", model: "geweer", x: P.geweer[0], z: P.geweer[1] + 0.7, y: Y1, up: 1.1, r: 1.5, got: arm("geweer", "Een jachtgeweer!") });
       for (const [x, z] of P.hagel) Lo.add({ model: "hagel", x, z: z - Math.sign(z) * 0.4, y: x > 35 ? Y1 : 0, up: 1.05, scale: 1.5, r: 1.5, got: () => ((f.stock.geweer += 8), H.say("+8 hagelpatronen", "", 1100, "#ffd98a")) });
-      for (const [x, z] of P.ehbo) Lo.add({ model: "ehbo", x, z, y: x > 57 ? Y2 : x > 35 ? Y1 : 0, up: 0.9, r: 1.4, col: [0.5, 0.2, 0.18], got: () => ((f.hp = Math.min(100, f.hp + 50)), H.say("EHBO-koffer", "+50 gezondheid", 1200, "#9fe8a8")) });
+      for (const [x, z] of P.ehbo) Lo.add({ model: "ehbo", x, z, y: x > 57 ? Y2 : x > 35 ? Y1 : 0, up: 0.9, r: 1.4, col: [0.5, 0.2, 0.18], got: () => ((f.hp = Math.min(100, f.hp + 35)), H.say("EHBO-koffer", "+35 gezondheid", 1200, "#9fe8a8")) });
       S.key = Lo.add({ model: "sleutel", x: 0, z: 0, y: Y1, up: 0.7, scale: 2.4, r: 1.4, got: () => ((S.have = true), H.say("De sleutel van de brug!", "Naar boven, het dek op", 2400, "#ffd98a"), this.doel(S)) });
       S.key.on0 = false;
       S.dropKey = (q) => {
@@ -356,16 +356,15 @@ float sw(vec2 q){ return 1.15 * sin(q.x * 0.075 + uT * 0.85 + 0.6 * sin(q.y * 0.
       fog.density = c7.lerp(0.014, 0.0052, o);
       const fl = S.bolt * 0.12;
       fog.color.setRGB(c7.lerp(0.007, 0.026, o) + fl, c7.lerp(0.010, 0.036, o) + fl, c7.lerp(0.011, 0.045, o) + fl * 1.2, c7.T.LinearSRGBColorSpace);
-      S.sky.material.uniforms.gain.value = 0.15 + S.bolt * 0.7;
+      S.sky.material.uniforms.gain.value = 0.15 + S.bolt * 0.22;
       c7.post.u.expo.value = c7.lerp(1.8, 1.55, o);
       S.rain.U.amt.value = o;
       S.rain.mesh.visible = o > 0;
       S.rain.update(dt, { x: -3, y: -15, z: 6 }, { x: 0, y: 0, z: 0 });
       // lightning
-      S.bolt *= Math.exp(-dt * 7);
+      S.bolt *= Math.exp(-dt * 3);
       S.boltT -= dt;
-      if (S.boltT < 0) ((S.boltT = S.boltT < -0.2 ? 5 + R() * 7 : S.boltT), S.boltT > 0 && (S.bolt = 1));
-      if (o > 0 && S.bolt > 0.2) S.lk.value = Math.max(S.lk.value, 1 + S.bolt * 0.8);
+      if (S.boltT < 0) ((S.boltT = S.boltT < -0.2 ? 14 + R() * 10 : S.boltT), S.boltT > 0 && (S.bolt = 1));
       // jets out of the pipes that are not shut yet
       for (const k of S.kl) if (k.k < 1 && abs(k.x - f.x) < 16 && S.step === 0) this.spray(S, k.x + 0.05, 1.45, k.wz, 1.2 * sin(t * 3 + k.x), 1.6, k.d * 3.4, R() < dt * 60 * (1 - k.k * 0.8) ? 2 : 1);
       if (S.tear > 0.2 && S.step === 1 && f.x < 36) for (let i = 0; i < 2; i++) this.spray(S, c7.clamp(f.x - 6 + R() * 5, 14.4, 30), 1.9, (R() < 0.5 ? -1 : 1) * 1.0, 1, 0.5, (R() - 0.5) * 3, 1, 1.3);
@@ -525,13 +524,12 @@ float sw(vec2 q){ return 1.15 * sin(q.x * 0.075 + uT * 0.85 + 0.6 * sin(q.y * 0.
       const Z = S.horde;
       const P = S.spots;
       const D = S.doors;
-      // light: flickers from the start, almost out when the hull tears, better behind the closed door
-      const low = S.step === 1 ? 0.55 : S.step === 0 ? 1.9 : 1.5;
+      // light: steady, almost out when the hull tears, better behind the closed door
+      const low = S.step === 1 ? 1.5 : S.step === 0 ? 2.8 : 1.6;
       S.lamp8 = c7.ease(S.lamp8, low, 3, dt);
-      const hum = sin(t * 41) * sin(t * 11.3) > (S.step === 1 ? 0.55 : 0.88) ? 0.45 : 1;
-      S.lk.value = c7.lerp(S.lamp8 * hum, 1.5, c7.smooth(56, 58, f.x));
+      S.lk.value = c7.lerp(S.lamp8, 1.5, c7.smooth(56, 58, f.x));
       const red = S.step === 1 ? 1 : S.step === 2 ? 0.22 : S.step === 0 ? 0.12 : 0.35;
-      S.lk2.value = red * (0.35 + 1.25 * Math.pow(0.5 + 0.5 * sin(t * 4.6), 2));
+      S.lk2.value = c7.ease(S.lk2.value, red * 0.85, 3, dt);
       const d = this.flow(dt, S, t);
       const push = this.surf(dt, S, t);
       if (S.step === 4) {

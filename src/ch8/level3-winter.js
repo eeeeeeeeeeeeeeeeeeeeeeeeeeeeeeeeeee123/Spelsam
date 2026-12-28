@@ -109,11 +109,11 @@
       for (const q of [...S.W, S.dg]) S.nav.field(q.out.x, q.out.z, q.d);
       S.gore = new c7.Gore(S, { floor: (x, z) => (inside({ x, z }) ? 0 : -0.11) });
       const floor = (x, z) => (inside({ x, z }) ? 0 : -0.12);
-      S.horde = new c7.Horde(S, { blob: true, dmg: 12, maxAttack: 2, floor });
-      S.me = new c7.Fps(S, { arms: ["geweer", "stok"], floor, heal: 5, noise: 0 });
+      S.horde = new c7.Horde(S, { stun: 0.8, blob: true, dmg: 12, maxAttack: 2, floor });
+      S.me = new c7.Fps(S, { arms: ["geweer", "stok"], floor, heal: 5, noise: 0, soft: 0.95 });
       S.loot = new c7.Loot(S);
       S.shells = S.loot.add({ model: "patronen", x: 4.15, z: 2.0, up: 0.72, scale: 1.5, r: 1.35, got: () => ((S.me.stock.geweer += 12), (S.shT = 32), H.say("+12 patronen", "", 1200, "#ffd98a")) });
-      S.loot.add({ model: "ehbo", x: 1.7, z: -1.9, up: 0.85, col: [0.5, 0.2, 0.18], got: () => ((S.me.hp = Math.min(100, S.me.hp + 60)), H.say("EHBO-koffer", "+60 gezondheid", 1300, "#9fe8a8")) });
+      S.loot.add({ model: "ehbo", x: 1.7, z: -1.9, up: 0.85, col: [0.5, 0.2, 0.18], got: () => ((S.me.hp = Math.min(100, S.me.hp + 40)), H.say("EHBO-koffer", "+40 gezondheid", 1300, "#9fe8a8")) });
       S.henk = new c7.Friend(S, "henk", { x: S.spots.henk[0], z: S.spots.henk[1], max: 2 });
       const sp = c7.pack("z_bloed").img.spat;
       S.flame = new c7.Particles(S, { max: 90, img: sp, grid: 4, add: true, near: 0.2, order: 5 });
@@ -341,7 +341,7 @@
       }
     },
     glow(dt, S, t) {
-      const fl = 0.86 + 0.09 * Math.sin(t * 11.3) + 0.07 * Math.sin(t * 17.9 + 1) + 0.05 * Math.sin(t * 31);
+      const fl = 0.93 + 0.03 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 3.7 + 1); // a calm glow
       S.lk2.value = (0.10 + 2.3 * Math.pow(S.fire, 0.7)) * fl;
       S.lk.value = 1;
       const w = S.lk2.value * 0.5;

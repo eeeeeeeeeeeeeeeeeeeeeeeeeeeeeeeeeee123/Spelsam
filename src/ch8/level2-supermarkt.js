@@ -25,8 +25,8 @@
       c7.indoor(S, { density: 0.016, fog: [0.006, 0.008, 0.012], expo: 1.9, sat: 0.95 });
       c7.house(S, "z_level2", {});
       S.gore = new c7.Gore(S);
-      S.horde = new c7.Horde(S, { blob: true, dmg: 14, maxAttack: 2 });
-      S.me = new c7.Fps(S, { arms: ["stok"], extra: ["lamp"], lamp: 30, heal: 5 });
+      S.horde = new c7.Horde(S, { stun: 0.5, blob: true, dmg: 14, maxAttack: 2 });
+      S.me = new c7.Fps(S, { arms: ["stok"], extra: ["lamp"], lamp: 30, heal: 5, soft: 1.35 });
       S.loot = new c7.Loot(S);
       S.items = LIST.map(([m, name, scale, up]) => {
         const [x, z] = S.spots.lijst[m];
@@ -35,7 +35,7 @@
         return it;
       });
       S.cansL = [[5.9, -13.0], [20.3, -12.6], [10.0, -24.6], [27.5, -19.0]].map(([x, z]) => S.loot.add({ model: "blikje", x, z, up: 0.4, scale: 1.4, col: [0.2, 0.3, 0.5], got: () => ((S.cans += 2), H.say("+2 blikjes", "Gooien met G", 1200, "#bfe0ff")) }));
-      S.kits = [[28.6, -14.8], [18.6, -26.4]].map(([x, z]) => S.loot.add({ model: "ehbo", x, z, up: 0.5, col: [0.5, 0.2, 0.18], got: () => ((S.me.hp = Math.min(100, S.me.hp + 50)), H.say("EHBO-koffer", "+50 gezondheid", 1200, "#9fe8a8")) }));
+      S.kits = [[28.6, -14.8], [18.6, -26.4]].map(([x, z]) => S.loot.add({ model: "ehbo", x, z, up: 0.5, col: [0.5, 0.2, 0.18], got: () => ((S.me.hp = Math.min(100, S.me.hp + 35)), H.say("EHBO-koffer", "+35 gezondheid", 1200, "#9fe8a8")) }));
       S.can = c7.thing(S, "z_los", "blikje", 0, -5, 0);
       S.red = new c7.T.PointLight(0xff2010, 0, 26, 1.1);
       S.scene.add(S.red);
@@ -94,7 +94,7 @@
     update(dt, S, t) {
       const f = S.me;
       const Z = S.horde;
-      S.lk.value = Math.sin(t * 41) * Math.sin(t * 11.3) > 0.8 ? 0.7 : 1;
+      S.lk.value = 1;
       f.update(dt);
       // how much noise you make, and who hears it
       const want = f.run ? 9 : f.sneak || f.v < 0.4 ? 0 : 3.6;
@@ -144,7 +144,7 @@
       if (S.alarm) {
         S.alarm += dt;
         S.red.position.set(f.x, 3.2, f.z - 2);
-        S.red.intensity = 26 * Math.max(0, Math.sin(S.alarm * 7));
+        S.red.intensity = 11 * Math.min(1, S.alarm * 2);
       } else if ((S.nt = (S.nt || 0) - dt) < 0) {
         S.nt = 2;
         const g = S.goal;

@@ -5,7 +5,7 @@
   const H = c7.hud;
   const R = Math.random;
   const { sin, cos, abs, PI } = Math;
-  const HP = 1200;
+  const HP = 1050;
   const UVR = 3.4; // how wide a lamp shines
   const UVT = 4.6; // seconds it burns
   const COOL = 9; // seconds before it can burn again
@@ -27,7 +27,7 @@
       S.nav.boxes.push({ x0: -1.75, x1: 1.75, z0: -26.8, z1: -25.7, h: 1.0, on: true });
       S.gore = new c7.Gore(S);
       S.horde = new c7.Horde(S, { blob: true, dmg: 11, maxAttack: 2, reach: 1.45 });
-      S.me = new c7.Fps(S, { arms: ["stok", "geweer", "vlam"], extra: ["lamp"], lamp: 32, lampOff: true, heal: 6 });
+      S.me = new c7.Fps(S, { arms: ["stok", "geweer", "vlam"], extra: ["lamp"], lamp: 32, lampOff: true, heal: 6, soft: 0.75 });
       const door = (x, z, ax, w, o) => new c7.Door(S, { x, z, ax, w, ...o });
       S.doors = {
         sluis: door(0, 26.07, "z", 1.6, { double: true, model: "staaldeur", ang: 1.65 }),
@@ -46,7 +46,7 @@
       };
       const gas = (q) => ((f.ammo.vlam = Math.min(100, (f.ammo.vlam || 0) + 60)), (q.back = 20), H.say("Gasfles", "+60 brandstof", 1000, "#ffb070"));
       S.gas = P.gas.map(([x, z]) => A.add({ pack: "z_lab", model: "gasfles", x, z, up: 0.35, scale: 0.8, r: 1.2, col: [0.6, 0.25, 0.1], if: () => (f.ammo.vlam || 0) < 99 && f.arms.includes("vlam"), got: gas }));
-      const kit = (q) => ((f.hp = Math.min(100, f.hp + 50)), (q.back = 40), H.say("EHBO-koffer", "+50 gezondheid", 1100, "#9fe8a8"));
+      const kit = (q) => ((f.hp = Math.min(100, f.hp + 35)), (q.back = 40), H.say("EHBO-koffer", "+35 gezondheid", 1100, "#9fe8a8"));
       S.kit = P.ehbo.map(([x, z]) => A.add({ model: "ehbo", x, z, up: 0.6, r: 1.25, col: [0.5, 0.2, 0.18], if: () => f.hp < 96, got: kit }));
       for (const [x, z] of P.hagel) A.add({ model: "patronen", x, z, up: 1.0, scale: 1.4, r: 1.5, got: () => ((f.stock.geweer += 8), H.say("+8 patronen", "", 1000, "#ffd98a")) });
 
@@ -440,7 +440,7 @@
             S.lite.add({ x: b.x + (R() - 0.5) * 0.8, y, z: b.z + (R() - 0.5) * 0.8, vx: (R() - 0.5) * 2, vy: 1 + R() * 2, vz: (R() - 0.5) * 2, grav: 5, life: 0.5, size: 0.02, st: 0.02, col: [1.8, 1.0, 3], cell: 10 });
           }
         }
-        const fl = u.on > 0 ? (sin(t * 60) > -0.7 ? 1 : 0.55) : 0;
+        const fl = u.on > 0 ? 1 : 0;
         const ready = S.lamps && u.cool <= 0 && S.step >= 3;
         const e = u.on > 0 ? 5 * fl : ready ? 0.45 : 0.02;
         for (const m of u.own) m.emissiveIntensity = e;
@@ -452,7 +452,7 @@
         u.h.rotation.x = c7.ease(u.h.rotation.x, w, 12, dt);
       }
       if (hot) S.pl.position.set(hot.x, 3.2, hot.z);
-      S.pl.intensity = c7.ease(S.pl.intensity, hot ? 42 * (sin(t * 60) > -0.7 ? 1 : 0.6) : 0, 20, dt);
+      S.pl.intensity = c7.ease(S.pl.intensity, hot ? 38 : 0, 20, dt);
     },
     // G: pull the lever next to you
     gadget(S) {
@@ -475,13 +475,12 @@
       const P = S.spots;
       const D = S.doors;
       const by = (x, z, r) => Math.hypot(f.x - x, f.z - z) < r;
-      // the light: nothing but green, then all lamps stutter on
+      // the light: nothing but green, then all lamps come on
       S.lamps = S.step > 0 ? Math.min(1, S.lamps + dt * 0.45) : 0;
-      const on = c7.smooth(0, 1, S.lamps) * (S.lamps < 1 ? (sin(t * 47) * sin(t * 13) > -0.2 ? 1 : 0.15) : 1);
-      const hum = sin(t * 43) * sin(t * 12.1) > 0.9 ? 0.7 : 1;
+      const on = c7.smooth(0, 1, S.lamps);
       const uvd = S.step === 4 ? 0.62 : 1;
-      S.lk.value = Math.max(0.012, on * hum * uvd * (S.step === 4 && S.boss.mode === "tank" ? 0.4 : 1));
-      S.lk2.value = S.alarm > 0 && S.step < 5 ? 0.55 + 0.9 * Math.pow(0.5 + 0.5 * sin(t * 5), 2) : 1;
+      S.lk.value = Math.max(0.012, on * uvd * (S.step === 4 && S.boss.mode === "tank" ? 0.4 : 1));
+      S.lk2.value = 1;
       f.update(dt);
       Z.update(dt, f);
       c7.burning(S, dt);

@@ -24,7 +24,7 @@
       S.gore = new c7.Gore(S);
       S.horde = new c7.Horde(S, { blob: true, dmg: 11, maxAttack: 2, reach: 1.4 });
       S.horde.onKill = (q) => q.sleutel && S.dropKey(q);
-      S.me = new c7.Fps(S, { arms: ["stok", "bijl", "geweer"], extra: ["lamp"], lamp: 30, lampOff: true, heal: 7 });
+      S.me = new c7.Fps(S, { arms: ["stok", "bijl", "geweer"], extra: ["lamp"], lamp: 30, lampOff: true, heal: 7, soft: 0.9 });
       S.doors = {
         ok: new c7.Door(S, { x: D.ok[0], z: D.ok[1], w: 1.8, double: true, model: "deur_glas", ang: 1.6 }),
         zaal: new c7.Door(S, { x: D.zaal[0], z: D.zaal[1], w: 1.8, double: true, model: "deur_glas", ang: -1.6, speed: 5 }),
@@ -41,7 +41,7 @@
       T.add({ pack: "z_wapens", model: "bijl", x: P.bijl[0], z: P.bijl[1] + 0.35, up: 1.25, scale: 0.9, r: 1.5, got: arm("bijl", "Een brandbijl!") });
       T.add({ pack: "z_wapens", model: "geweer", x: P.geweer[0], z: P.geweer[1], up: 1.15, scale: 1.0, r: 1.7, got: arm("geweer", "Een jachtgeweer!") });
       for (const [x, z] of P.patronen) T.add({ model: "patronen", x, z, up: 1.0, scale: 1.4, r: 1.5, got: () => ((f.stock.geweer += 8), H.say("+8 patronen", "", 1100, "#ffd98a")) });
-      for (const [x, z] of P.ehbo) T.add({ model: "ehbo", x, z, up: 0.6, r: 1.3, col: [0.5, 0.2, 0.18], got: () => ((f.hp = Math.min(100, f.hp + 50)), H.say("EHBO-koffer", "+50 gezondheid", 1200, "#9fe8a8")) });
+      for (const [x, z] of P.ehbo) T.add({ model: "ehbo", x, z, up: 0.6, r: 1.3, col: [0.5, 0.2, 0.18], got: () => ((f.hp = Math.min(100, f.hp + 35)), H.say("EHBO-koffer", "+35 gezondheid", 1200, "#9fe8a8")) });
       for (const [x, z] of P.pijn) T.add({ model: "pillen", x, z, up: 0.95, scale: 2.0, r: 1.5, col: [0.2, 0.35, 0.5], got: () => ((S.left = Math.min(TIME, S.left + 40)), H.say("Koortsremmers", "Henk houdt het 40 seconden langer vol", 1800, "#bfe0ff")) });
       S.L = {
         spuit: T.add({ model: "spuit", x: P.ok[0] - 0.1, z: P.ok[1] + 0.1, up: 1.12, scale: 2.6, r: 1.4, got: () => this.got(S, "spuit") }),
@@ -205,11 +205,10 @@
       const f = S.me;
       const Z = S.horde;
       const P = S.spots;
-      // lamps that hum; in the end only the red ones, turning round and round
+      // the lamps burn quietly; in the end only the red ones
       S.lkT = c7.ease(S.lkT, S.power ? 0 : 1, 5, dt);
-      const hum = Math.sin(t * 43) * Math.sin(t * 12.1) > 0.84 ? 0.6 : 1;
-      S.lk.value = c7.lerp(hum, 0.045 + (Math.sin(t * 37) * Math.sin(t * 5.3) > 0.93 ? 0.25 : 0), S.lkT);
-      S.lk2.value = S.lkT * (0.30 + 1.25 * Math.pow(0.5 + 0.5 * Math.sin(t * 4.4), 2));
+      S.lk.value = c7.lerp(1, 0.09, S.lkT);
+      S.lk2.value = S.lkT * 0.85;
       f.update(dt);
       Z.update(dt, f);
       S.gore.update(dt);
@@ -284,8 +283,8 @@
       S.horde.update(dt * 0.6, f.dead || S.step === 3 ? null : f);
       S.gore.update(dt);
       S.lkT = c7.ease(S.lkT, S.power ? 0 : 1, 3, dt);
-      S.lk.value = c7.lerp(1, 0.05, S.lkT);
-      S.lk2.value = S.lkT;
+      S.lk.value = c7.lerp(1, 0.09, S.lkT);
+      S.lk2.value = S.lkT * 0.85;
       for (const d of Object.values(S.doors)) d.update(dt);
       if (S.step === 3) {
         const h = S.henk;

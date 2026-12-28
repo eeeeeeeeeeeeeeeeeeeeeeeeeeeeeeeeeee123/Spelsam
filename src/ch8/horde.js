@@ -975,7 +975,7 @@
       q.hitS = R() < 0.5 ? 1 : -1;
       q.kx = (q.kx || 0) + dx * (o.push ?? 1.2);
       q.kz = (q.kz || 0) + dz * (o.push ?? 1.2);
-      if (q.state === "pak" && dmg > 14) q.state = q.crawl ? "kruip" : "loop";
+      if (q.state === "pak" && dmg > 14 && R() < (this.o.stun ?? 1)) q.state = q.crawl ? "kruip" : "loop";
       if (G.gore && o.big && o.part && o.part !== "romp" && !q.lost[o.part] && (o.part !== "kop" || q.hp <= 0) && (o.part === "kop" || R() < 0.7) && !q.human) {
         q.lose(o.part);
         S.gore.burst(pt.x, pt.y, pt.z, dx, dz, o.part === "kop" ? 11 : 6);
