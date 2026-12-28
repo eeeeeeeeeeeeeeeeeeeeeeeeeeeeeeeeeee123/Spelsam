@@ -60,6 +60,42 @@
     return (S.cast[name] = { g, m, J: p.json.J });
   }
   c7.cast = cast;
+  // the same person after the flame thrower
+  c7.burnt = (S, name) => {
+    const k = cast(S, name);
+    if (!k.b) {
+      k.b = new c7.T.MeshStandardMaterial({ map: k.m.map, normalMap: k.m.normalMap, roughness: 1, metalness: 0, color: 0x2c211c });
+      c7.packedNormal(k.b);
+      c7.probeHook(S, k.b);
+    }
+    return k.b;
+  };
+  // everybody who is on fire: flames, smoke, and it keeps hurting for a while
+  c7.burning = (S, dt) => {
+    const Z = S.horde;
+    const fx = S.me.fire;
+    const p = (S.bp ||= new c7.T.Vector3());
+    for (const q of [...Z.all, ...Z.dead]) {
+      if (!(q.fireT > 0)) continue;
+      q.fireT -= dt;
+      const live = q.state !== "dood";
+      if (live && !q.boss) {
+        q.hp -= dt * 14;
+        if (q.hp <= 0) Z.kill(q, 0, 0, 0.6);
+      }
+      if (!live && q.mesh.material !== q.burn) q.mesh.material = q.burn = c7.burnt(S, q.name);
+      const far = Math.hypot(q.x - S.me.x, q.z - S.me.z);
+      if (far > 22) continue;
+      q.fa = (q.fa || 0) + dt * (live ? 42 : 24) * Math.min(1, q.fireT);
+      while (q.fa > 1) {
+        q.fa--;
+        q.at([HIP, CHEST, HEAD, ELL, ELR, KNL, KNR][(R() * 7) | 0], p);
+        const g = q.scale;
+        fx.add({ x: p.x + (R() - 0.5) * 0.24 * g, y: p.y + (R() - 0.3) * 0.2 * g, z: p.z + (R() - 0.5) * 0.24 * g, vx: q.vx * 0.5 + (R() - 0.5) * 0.3, vy: 0.7 + R() * 0.8, vz: q.vz * 0.5 + (R() - 0.5) * 0.3, life: 0.35 + R() * 0.35, size: (0.11 + R() * 0.10) * g, grow: 0.12, spin: (R() - 0.5) * 3, col: [1.5, 0.66 + R() * 0.2, 0.2], a: 0.42, cell: 12 + ((R() * 4) | 0), fadeIn: 0.06 });
+        if (R() < 0.13) S.me.smoke.add({ x: p.x, y: p.y + 0.4 * g, z: p.z, vx: (R() - 0.5) * 0.3, vy: 0.9, vz: (R() - 0.5) * 0.3, life: 1.3, size: 0.2 * g, grow: 0.5, spin: (R() - 0.5) * 2, col: [0.05, 0.045, 0.04], a: 0.4, cell: (R() * 4) | 0 });
+      }
+    }
+  };
 
   c7.Person = class {
     // o: { x, z, y, yaw, scale, state, speed, hp }
@@ -211,6 +247,37 @@
           w[HEAD * 3] += up * 0.3 + go * 0.25;
           k = 16;
         }
+      } else if (st === "pijn") {
+        // shaking with pain, arms in front of the face
+        const h = sin(t * 34 + s);
+        const g = sin(t * 21 + s * 2);
+        set(HIP, 0, g * 0.10, h * 0.05);
+        set(CHEST, -0.55 + h * 0.10, g * 0.22, h * 0.08);
+        set(HEAD, -0.35 + g * 0.25, h * 0.35, g * 0.2);
+        set(SHL, 1.65 + h * 0.2, -0.6, 0);
+        set(SHR, 1.55 - g * 0.2, 0.6, 0);
+        set(ELL, 1.5 + g * 0.2);
+        set(ELR, 1.3 + h * 0.2);
+        set(HPL, 0.75);
+        set(HPR, 0.35);
+        set(KNL, -1.1 + h * 0.06);
+        set(KNR, -0.9 - h * 0.06);
+        dy = -0.13;
+        k = 18;
+      } else if (st === "brul") {
+        // roaring: chest out, arms wide
+        const h = sin(t * 27 + s) * 0.05;
+        set(CHEST, 0.38 + h, 0, sway);
+        set(HEAD, 0.42 + h * 2, h * 2, 0);
+        set(SHL, 0.5, 0, -1.05 + h);
+        set(SHR, 0.5, 0, 1.05 - h);
+        set(ELL, 1.0 + h);
+        set(ELR, 0.8 - h);
+        set(HPL, 0.32);
+        set(HPR, -0.18);
+        set(KNL, -0.35);
+        set(KNR, -0.2);
+        k = 9;
       } else if (st === "bons") {
         // banging on a door, window or wall
         const h = t * 5.2 + s;
@@ -900,7 +967,9 @@
       S.gore?.hit(pt.x, pt.y, pt.z, dx, 0.15, dz, o.big ? 1.5 : 1);
       if (o.part === "kop") dmg *= 2.6;
       else if (o.part && o.part !== "romp") dmg *= 0.6;
+      dmg *= q.armor ?? 1;
       q.hp -= dmg;
+      if (q.boss && q.hp > 0) return true;
       q.hitT = 0.42;
       q.hitA = Math.min(1.2, 0.4 + dmg / 60);
       q.hitS = R() < 0.5 ? 1 : -1;

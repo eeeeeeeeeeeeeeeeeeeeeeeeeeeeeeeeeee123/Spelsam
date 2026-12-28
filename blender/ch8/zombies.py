@@ -27,6 +27,8 @@ Z = {
                    bites=[((0.09, 0.10, 1.26), 0.055)], holes=[((-0.11, 0.09, 0.95), 0.06)], blood=[((0.05, 0.12, 1.32), 0.13)]),
     "dikke": dict(seed=12, old=0.3, fat=1.34, tone="c9a48c", style="kaal", stubble="3a3028", top=("bloot", "000000", None), legs=("effen", "4a4438", None), sleeve=0.0, shoe=("schoen", "2a2420"), ribs=True,
                   facebite=[((0.045, 0.05, 0.05), 0.022)], bites=[((0.04, 0.20, 1.16), 0.115), ((-0.19, 0.02, 1.40), 0.05)], blood=[((0.03, 0.2, 1.12), 0.20), ((-0.15, 0.08, 1.35), 0.12)]),
+    "nul": dict(seed=31, mutant=True, old=0.4, fat=1.16, tone="b9a596", style="kaal", top=("bloot", "000000", None), legs=("streep", "9fb0b4", "d2d8d6"), leglen=0.72, sleeve=0.0, shoe=("schoen", "8f8478"), ribs=True, nonose=True,
+                facebite=[((-0.045, 0.05, 0.06), 0.028), ((0.03, 0.06, 0.13), 0.022)], bites=[((-0.06, 0.14, 1.22), 0.10), ((0.10, 0.12, 1.38), 0.06)], holes=[((-0.10, 0.07, 0.70), 0.07)], blood=[((-0.05, 0.14, 1.18), 0.2), ((0.1, 0.1, 1.4), 0.15)]),
     # the living
     "henk": dict(dead=False, seed=21, old=0.9, fat=1.10, tone="cf9f80", style="krans", hair="b9b5ac", brow=True, glasses="2a2420", stubble="b0aca4", top=("effen", "4a5a3c", None), legs=("effen", "6a5a44", None), front="vest", shirt="b9a888", shoe=("schoen", "4a3222"), eye="5a7a8c"),
     "rover1": dict(dead=False, seed=22, old=0.1, tone="b98a6a", style="kort", hair="1f1a17", mask="5a1c18", top=("effen", "1d1b1a", None), legs=("effen", "3a3d34", None), front="leer", gloves="1a1816", shoe=("laars", "1c1814"), eye="4a3a22"),

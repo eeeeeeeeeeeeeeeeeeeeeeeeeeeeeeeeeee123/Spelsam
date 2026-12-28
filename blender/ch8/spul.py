@@ -287,3 +287,36 @@ def rommel(seed=0, n=14, r=1.2):
         else:
             p.append(cyl(0.030, 0.10, (x, y, 0.031), rot=(math.pi / 2, 0, R.uniform(0, 6.28)), seg=12, m=m_("beker", "c4bfae", 0.6)))
     return join(p, "rommel")
+
+
+# ------------------------------------------------------------------ technical things (levels 8 and 9)
+VERF = lambda c="8f9c94": mat("verf_" + c, hexc(c), 0.5, 0.2, tex="z_staal", uv=0.333, bump=0.4)
+
+
+def buizen(l, n=4, seed=0, r=(0.03, 0.09), cols=("8f9c94", "7a3a2c", "3f5a6a", "b0a890", "4f6a50")):
+    """a bundle of pipes along x, to hang under a ceiling (z = 0) or on a wall"""
+    R = rnd(seed)
+    p, y = [], 0.0
+    for i in range(n):
+        q = R.uniform(*r)
+        c = cols[int(R.integers(len(cols)))]
+        y += q
+        z = -q - 0.06
+        p.append(cyl(q, l, (0, y, z), "x", seg=12, m=VERF(c)))
+        for k in range(int(l / 1.7)):
+            p.append(cyl(q * 1.35, 0.045, (-l / 2 + 0.8 + k * 1.7 + R.uniform(-0.1, 0.1), y, z), "x", seg=12, m=VERF(c)))
+        y += q + 0.035
+    for k in range(int(l / 2.2) + 1):
+        p.append(box((0.04, y + 0.05, 0.03), (-l / 2 + 0.3 + k * 2.2, y / 2, -0.03), m=GRIJS()))
+    return join(p, "buizen")
+
+
+def wijzers(p, w, z0, n=6, seed=0):
+    """dials and small lamps on a panel at y = -0.18"""
+    R = rnd(seed)
+    for i in range(n):
+        p.append(cyl(0.065, 0.02, (-w / 2 + w * (i + 0.5) / n, -0.19, z0 + 0.18 * (i % 2)), "y", seg=16, m=WIT()))
+    for i in range(n * 2):
+        k = int(R.integers(3))
+        c = ((1, 0.1, 0.05), (0.1, 1, 0.3), (1, 0.6, 0.1))[k]
+        p.append(cyl(0.016, 0.02, (-w / 2 + w * (i + 0.5) / n / 2, -0.19, z0 - 0.2), "y", seg=8, m=mat("lamp_knop_" + "rga"[k], c, 0.4, emit=(*c, 1.6))))

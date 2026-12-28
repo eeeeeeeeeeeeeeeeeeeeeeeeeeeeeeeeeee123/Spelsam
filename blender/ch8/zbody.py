@@ -424,6 +424,19 @@ def zbody(name, s):
         t.cap(P["pelvis"], (0, 0.01, 0.50), 0.150 * fat, 0.235, k=0.08)
     if not dress and not bare:
         t.ell((0, 0, hem + 0.03 if not coat else 0.86), (0.180 * fat, 0.126 * fat, 0.15), k=0.07)
+    mut = s.get("mutant")
+    lumps, spikes = [], []
+    if mut:  # hump, growths and splinters of bone
+        R = np.random.default_rng(seed)
+        t.ell((0.11, -0.10, 1.45), (0.17, 0.13, 0.15), k=0.06).ell((-0.05, -0.14, 1.36), (0.17, 0.11, 0.19), k=0.06).ell((0.21, -0.02, 1.46), (0.11, 0.10, 0.10), k=0.05)
+        for i in range(26):
+            a, b = R.uniform(-1.5, 1.5), R.uniform(-0.7, 1.2)
+            c = np.array((0.05, -0.10, 1.38)) + np.array((0.24 * math.sin(a) * math.cos(b), -0.15 * math.cos(a) * math.cos(b), 0.20 * math.sin(b)))
+            lumps.append((c, R.uniform(0.022, 0.050)))
+            t.ell(c, (lumps[-1][1],) * 3, k=0.012)
+        for a, b in (((0.22, -0.05, 1.50), (0.33, -0.10, 1.74)), ((0.13, -0.12, 1.54), (0.17, -0.23, 1.76)), ((0.27, -0.02, 1.44), (0.44, -0.04, 1.58)), ((0.0, -0.20, 1.46), (-0.02, -0.36, 1.62)), ((-0.12, -0.18, 1.40), (-0.18, -0.33, 1.52))):
+            spikes.append((np.array(a, float), np.array(b, float)))
+            t.cap(a, b, 0.026, 0.004, k=0.010)
     F = folds((P["shL"] * 0.8, P["shR"] * 0.8, P["pelvis"] + (0, 0, 0.12)), 0.009 if not bare else 0.0)
 
     def tpost(D, G):
@@ -490,6 +503,18 @@ def zbody(name, s):
         m = ss(0.45, 0.85, wound(Q, c0, r0, 0))
         k = np.abs(np.mod((z - c0[2] + 0.35 * np.abs(x - c0[0])) / 0.030, 1) - 0.5)
         p.over(hexc("c6b28c"), m * ss(0.30, 0.18, k) * ss(0.35, 0.55, n3(Q, 40, 2, 3)), 0.35)
+    if mut:
+        for c, rr in lumps:
+            d = np.linalg.norm(Q - c, axis=1) / rr
+            p.over(hexc("7a3f4a"), ss(1.55, 1.05, d) * 0.8, 0.3)
+            p.over(hexc("c9b45a"), ss(1.02, 0.55, d + 0.5 * (n3(Q, 60, 2, 8) - 0.5)) * (Q[:, 1] < c[1] + rr * 0.3) * 0.75, 0.15)
+        for a, b in spikes:
+            u = np.clip(((Q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
+            d = np.linalg.norm(Q - (a + u[:, None] * (b - a)), axis=1)
+            p.over(hexc("d2c4a0"), ss(0.040, 0.026, d) * ss(0.12, 0.35, u), 0.35)
+            p.over(BLOOD * 0.6, ss(0.055, 0.035, d) * ss(0.40, 0.10, u) * 0.9, 0.2)
+        v = n3(Q, 13, 4, 61, True)
+        p.over(hexc("2c1238"), ss(0.60, 0.78, v) * 0.75, 0.3)
     if s.get("frost"):
         p.over(hexc("dfe8ee"), ss(0.52, 0.70, n3(Q, 11, 4, 5) + 0.25 * ss(1.3, 1.5, z)) * 0.85, 0.7)
     paintmesh(ob, p)
@@ -503,7 +528,7 @@ def zbody(name, s):
         paintmesh(o, q)
         parts.append(o)
     hipz = P["pelvis"][2]
-    out.append(Part(merge(parts), 1, lambda V: ss(0.98, 1.22, V[:, 2]) if not (coat or dress) else ss(1.0, 1.24, V[:, 2]), 1500 if not (coat or dress) else 1800, 1.0))
+    out.append(Part(merge(parts), 1, lambda V: ss(0.98, 1.22, V[:, 2]) if not (coat or dress) else ss(1.0, 1.24, V[:, 2]), 2900 if mut else 1500 if not (coat or dress) else 1800, 1.0))
 
     # arms, with the hand
     for sd in "LR":
@@ -516,9 +541,29 @@ def zbody(name, s):
         thin = 0.86 if s.get("old", 0) > 0.4 or dead else 1.0
         a.cap(sh, el, 0.047 * thin * fat**0.5, 0.037 * thin, k=0.02).cap(el, wr, 0.040 * thin, 0.026, k=0.02)
         pcs = []
+        big = mut and sd == "R"
+        al = []
+        if big:  # the arm that never stopped growing
+            a.cap(sh, el, 0.092, 0.078, k=0.03).cap(el, wr, 0.085, 0.066, k=0.03).ell(el * 0.55 + wr * 0.45 + (0.02, -0.01, 0), (0.10, 0.095, 0.12), k=0.05)
+            for i in range(15):
+                u = R.uniform(0, 1)
+                q0 = sh + (el - sh) * u * 2 if u < 0.5 else el + (wr - el) * (u - 0.5) * 2
+                an = R.uniform(0, 6.28)
+                al.append((q0 + np.array((math.cos(an), math.sin(an), 0)) * 0.078, R.uniform(0.016, 0.036)))
+                a.ell(al[-1][0], (al[-1][1],) * 3, k=0.012)
+            for u, dd in ((0.15, (0.14, -0.06, 0.05)), (0.5, (0.16, 0.0, 0.06)), (0.8, (0.13, -0.05, 0.03))):
+                q0 = el + (wr - el) * u
+                a.cap(q0, q0 + np.array(dd) * 1.25, 0.024, 0.003, k=0.01)
         if slv < 1 or True:
             o = a.mesh(0.0042, None, "huidarm", noise=lambda Q: 0.0018 * (n3(Q, 45, 3, 7) - 0.5) + 0.42 * wdef(Q))
             q = finish(skin(getco(o), tone, dead, seed + 4))
+            if big:
+                q.over(hexc("6d2a2c"), ss(0.42, 0.68, n3(q.P, 11, 4, 71)) * 0.75, 0.3)
+                q.over(hexc("2c1238"), ss(0.60, 0.78, n3(q.P, 13, 4, 61, True)) * 0.75, 0.3)
+                for c, rr in al:
+                    d_ = np.linalg.norm(q.P - c, axis=1) / rr
+                    q.over(hexc("c9b45a"), ss(1.1, 0.6, d_) * 0.7, 0.15)
+                q.over(hexc("d2c4a0"), ss(0.115, 0.135, np.linalg.norm(q.P - (el + (wr - el) * np.clip(((q.P - el) @ (wr - el)) / ((wr - el) @ (wr - el)), 0, 1)[:, None]), axis=1)) * (q.P[:, 2] < el[2] + 0.05), 0.35)
             paintmesh(o, q)
             pcs.append(o)
         if slv > 0:
@@ -577,13 +622,17 @@ def zbody(name, s):
         o = hnd.mesh(0.0026, None, "klauw", noise=lambda Q: 0.0012 * (n3(Q, 150, 2, 5) - 0.5))
         gl = s.get("gloves")
         q = skin(getco(o), tone, dead, seed + 5) if not gl else cloth(Paint(getco(o), (0, 0, 0), 0.6), "effen", gl, None, seed, dirt)
+        if big:
+            q.over(hexc("4a1c22"), ss(0.35, 0.65, n3(q.P, 30, 3, 5)) * 0.7, 0.3)
         if dead:
             bleed(q, [(wr + d * 0.09, 0.06), (wr + d * 0.14, 0.05)])
             q.over((0.015, 0.012, 0.008), ss(0.150, 0.162, (q.P - wr) @ d) * 0.7)
+        if big:
+            setco(o, wr + (getco(o) - wr) * 2.0)
         paintmesh(o, q)
         pcs.append(o)
         jn = 4 if sd == "L" else 6
-        out.append(Part(merge(pcs), jn, lambda V, el=el, n=(ax + lo) / np.linalg.norm(ax + lo): ss(-0.045, 0.045, (V - el) @ n), 1150, 1.15))
+        out.append(Part(merge(pcs), jn, lambda V, el=el, n=(ax + lo) / np.linalg.norm(ax + lo): ss(-0.045, 0.045, (V - el) @ n), 2100 if big else 1150, 1.15))
 
     # legs, with the shoe
     for sd in "LR":
