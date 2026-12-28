@@ -28,7 +28,7 @@
       const S = this.S;
       if (S.rects.length && !S.rects.some((q) => q.on !== false && x > q.x0 + r && x < q.x1 - r && z > q.z0 + r && z < q.z1 - r)) return false;
       for (const b of S.solid) {
-        if (b.on === false || this.py > (b.top ?? 99) - 0.35 || this.py + 1.5 < (b.low ?? -99)) continue;
+        if (b.on === false || this.py > (b.top ?? 99) - 0.35 || this.py + 1.5 - this.crouch * 1.25 < (b.low ?? -99)) continue;
         if (b.r !== undefined) {
           const d = Math.hypot(x - b.x, z - b.z);
           if (d < b.r + r && d < Math.hypot(this.lx - b.x, this.lz - b.z)) return false;
