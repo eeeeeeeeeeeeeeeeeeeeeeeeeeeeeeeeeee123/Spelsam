@@ -33,7 +33,7 @@
       Je zit <b>in de waswagen</b>. Duw jezelf vooruit, maar alleen als niemand kijkt: een kar die vanzelf rijdt valt op! Hou <b>B of C</b> vast om <b>onder de lakens te duiken</b>; sta je dan stil, dan ben je onvindbaar.<br>
       Op de <b>lopende band</b>: <b>← →</b> = opzij rollen · <b>B of C</b> = plat gaan liggen.`,
     next: "c10level3",
-    needs: { tex: [...c7.HUISTEX, "grass", "asphalt", "dirt", "bark", "z_staal", "rock"], packs: [...c7.HUISPAK, "b_was", "z_mens_zuster", "b_mens_broeder", "b_mens_dokter", "z_henk", "b_mens_g", "z_mens_oma", "flora", "cars", "z_stad"], sky: "hoog" },
+    needs: { tex: [...c7.HUISTEX, "grass", "asphalt", "dirt", "bark", "z_staal", "rock"], packs: [...c7.HUISPAK, "b_was", "b_dok", "z_mens_zuster", "b_mens_broeder", "b_mens_dokter", "z_henk", "b_mens_g", "z_mens_oma", "flora", "cars", "z_stad"], sky: "hoog" },
     far: 420,
     hud: { adem: false },
 
@@ -64,7 +64,12 @@
       S.licht = () => (S.me.v < 0.12 ? (S.me.crouch > 0.3 ? 0.05 : 0.36) : 1.1);
       S.stil = 0.7;
       S.oma = new c7.Person(S, "mens_oma", { state: "mens", x: OX, z: OZ });
-      Object.assign(S.oma, { sit: true, yaw: 2.9 });
+      Object.assign(S.oma, { sit: true, yaw: 0.25 });
+      const stoel = c7.model("b_dok", "stoel");
+      stoel.position.set(OX + 0.02, 0, OZ + 0.08);
+      stoel.rotation.y = 0.25;
+      stoel.traverse((m) => m.isMesh && (m.castShadow = m.receiveShadow = true));
+      S.scene.add(stoel);
 
       // ------------------------------------------------ the factory
       const F = (S.fab = new T.Group());

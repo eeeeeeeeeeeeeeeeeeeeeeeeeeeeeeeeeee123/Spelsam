@@ -12,6 +12,8 @@ P = {
     "mens_agent": dict(L, seed=64, old=0.15, tone="c79a7c", style="kort", hair="3a2a1c", cap="141a2a", capkind="pet", top=("effen", "1a2338", None), legs=("effen", "161a26", None), front="hivis", shoe=("laars", "100e0c")),
     "mens_dokter": dict(L, seed=65, old=0.6, tone="c79a7c", style="krans", hair="8a857c", glasses="26262a", stubble="8a857c", top=("effen", "e6e8ea", None), legs=("effen", "3b4048", None), coat=True, front="doktersjas", shirt="8fb0c4", tie="23405a", shoe=("schoen", "1c1814")),
     "mens_conducteur": dict(L, seed=66, old=0.3, tone="a9744f", style="kort", hair="1c1613", stubble="1c1613", cap="1c2c52", capkind="pet", top=("effen", "1c2c52", None), legs=("effen", "1a1f2c", None), front="jasje", shirt="dfe3ea", tie="d8b01c", shoe=("schoen", "14110f")),
+    # Marie in 1962, in her wedding dress
+    "mens_marie": dict(L, seed=67, old=0.0, female=True, lief=True, koptris=9500, fat=0.95, tone="e0b098", eye="4a7a8c", style="bruid", hair="b88a4a", sluier=True, top=("effen", "f0ece4", None), dress=True, sleeve=0.92, leglen=0.0, shoe=("schoen", "eeeae4")),
 }
 
 if __name__ == "__main__":
@@ -20,7 +22,7 @@ if __name__ == "__main__":
         reset()
         s = {k: v for k, v in P[n].items() if v is not None or k != "tie"}
         parts = zbody(n, s)
-        ob = finish_person("b_" + n, parts, 1024 if n == "mens_directeur" else 512)
+        ob = finish_person("b_" + n, parts, 1024 if n in ("mens_directeur", "mens_marie") else 512)
         preview(ob, "b_" + n, f"{OUT}/img/bb_{n}", 0.45)
         ob.name = ob.data.name = n
         export("b_" + n, [ob])

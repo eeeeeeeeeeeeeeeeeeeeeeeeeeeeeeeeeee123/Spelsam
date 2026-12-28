@@ -673,7 +673,8 @@ void ground(){
     const fc = o.fog || j.fog;
     sc.fog = new T.FogExp2(0, o.density || 0.0006);
     sc.fog.color.setRGB(...fc, T.LinearSRGBColorSpace);
-    fogChunks(v, o.glow || j.glow || [0.2, 0.15, 0.1], o.falloff || 0, o.base || 0);
+    S.fogA = [v, o.glow || j.glow || [0.2, 0.15, 0.1], o.falloff || 0, o.base || 0];
+    fogChunks(...S.fogA);
     post.u.expo.value = S.expo = o.expo ?? 1;
     return S;
   };
@@ -683,7 +684,8 @@ void ground(){
     sc.background = new T.Color(0);
     sc.fog = new T.FogExp2(0, o.density ?? 0.01);
     sc.fog.color.setRGB(...(o.fog || [0.01, 0.012, 0.014]), T.LinearSRGBColorSpace);
-    fogChunks(new T.Vector3(0, 1, 0), [0, 0, 0], 0, 0);
+    S.fogA = [new T.Vector3(0, 1, 0), [0, 0, 0], 0, 0];
+    fogChunks(...S.fogA);
     S.sunDir = new T.Vector3(0, 1, 0);
     post.u.expo.value = S.expo = o.expo ?? 1;
     S.sat = o.sat ?? 0.92; // colours get too loud in the dark
@@ -718,6 +720,29 @@ void ground(){
     c7.fogKey = "f" + [sun.x, sun.y, sun.z, ...glow, fall, base].map((x) => Number(x).toFixed(3)).join();
   }
   c7.fogKey = "";
+  // several worlds in one level (see ch10/toen.js): each has its own scene, sky and things.
+  // Everything on S moves in and out with the world, except what belongs to the level itself.
+  const VAST = new Set("own t cam track W wk ended shake film praat dicht said cp fase gepakt foto fotos doel wijs veilig flashSpeed klaar im said".split(" "));
+  c7.wereld = (S, k, maak) => {
+    const W = (S.W ||= {});
+    if (S.wk === undefined) S.wk = "begin";
+    const uit = (W[S.wk] ||= {});
+    for (const f of Object.keys(S)) if (!VAST.has(f)) (uit[f] = S[f]), delete S[f];
+    S.wk = k;
+    if (W[k]) Object.assign(S, W[k]);
+    else {
+      W[k] = {};
+      Object.assign(S, { scene: new T.Scene(), acts: [], adem: 1, sat: 1.1, tint: [1, 1, 1], expo: 1 });
+      maak(S);
+    }
+    fogChunks(...S.fogA);
+    post.u.expo.value = S.expo;
+    post.u.sat.value = S.sat;
+    post.u.tint.value.set(...S.tint);
+    (S.kop || S.me.rig).add(S.cam);
+    S.cam.position.set(0, 0, 0);
+    S.cam.rotation.set(0, 0, 0);
+  };
   // glass: mesh with uv 0..1; holder: what moves with the car; hide: what the mirror should not see
   c7.mirror = (S, glass, holder, o = {}) => {
     const rt = S.track(new T.WebGLRenderTarget(o.w || 384, o.h || 96, { type: T.HalfFloatType }));
@@ -1049,6 +1074,7 @@ void ground(){
   function free(S) {
     if (!S) return;
     scrub(S.scene);
+    for (const w of Object.values(S.W || {})) w.scene && w.scene !== S.scene && (scrub(w.scene), w.env !== S.env && w.env?.dispose());
     S.own.forEach((x) => (typeof x === "function" ? x() : x.dispose()));
     S.env?.dispose();
     S.sun?.shadow.dispose?.();
@@ -1067,7 +1093,7 @@ void ground(){
   };
   // throws away what the next level does not use, to keep the memory of the graphics card free
   function tidy(need) {
-    const keep = new Set(["common", ...(need.packs || []), "sky_" + need.sky]);
+    const keep = new Set(["common", ...(need.packs || []), "sky_" + need.sky, ...(need.skies || []).map((n) => "sky_" + n)]);
     for (const k of Object.keys(models)) if (!keep.has(k)) drop(k);
     for (const k of Object.keys(textures))
       if (!(need.tex || []).includes(k)) {
@@ -1115,13 +1141,13 @@ void ground(){
         probe.getExtension("WEBGL_lose_context")?.loseContext();
         const tx = need.tex || [];
         const pk = need.packs || [];
-        total = tx.length + pk.length + (need.sky ? 1 : 0) + 3;
+        total = tx.length + pk.length + (need.sky ? 1 : 0) + (need.skies || []).length + 3;
         done = 0;
         await script("vendor/three3d.min.js");
         done++;
         initGL();
         const run = (p) => p.then(() => done++);
-        await Promise.all([...tx.map((n) => run(loadTexture(n))), run(loadModels("common")), ...pk.map((n) => run(loadModels(n))), ...(need.sky ? [run(loadSky(need.sky))] : [])]);
+        await Promise.all([...tx.map((n) => run(loadTexture(n))), run(loadModels("common")), ...pk.map((n) => run(loadModels(n))), ...(need.sky ? [run(loadSky(need.sky))] : []), ...(need.skies || []).map((n) => run(loadSky(n)))]);
         // let the loading bar appear before the heavy work starts
         await new Promise((r) => setTimeout(r, 30));
         if (wanted !== L) return void (state = "idle"); // skipped in the meantime
@@ -1173,6 +1199,7 @@ void ground(){
         cam.rotateZ((Math.random() - 0.5) * S.shake * 0.05);
       }
       draw(S.scene, cam);
+      if (S.foto) S.foto(glc), (S.foto = null);
       cam.quaternion.copy(old);
     }
     function loading(ctx, t, low) {

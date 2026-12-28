@@ -21,7 +21,7 @@
     title: "Level 5: De opgevoerde scootmobiel (85 jaar)",
     intro: `Na de bus krijgt niemand meer een buskaart. Maar Henk is vroeger monteur geweest, en hij heeft drie weken aan de <b>scootmobiel van meneer Mulder</b> gesleuteld. Hij mag 15. Hij doet er <b>36</b>.<br>
       <b>↑</b> gas · <b>↓</b> rem en achteruit · <b>← →</b> sturen · <b>spatie</b> (vasthouden) = <b>turbo</b>, maar dat vreet de accu leeg.<br>
-      Blijf de directeur in zijn auto voor tot de <b>paaltjes</b>, en schud daarna zuster Ria op de fiets af. Pak onderweg de <b>reserve-accu's</b> die Henk heeft neergezet.`,
+      Blijf de directeur in haar auto voor tot de <b>paaltjes</b>, en schud daarna zuster Ria op de fiets af. Pak onderweg de <b>reserve-accu's</b> die Henk heeft neergezet.`,
     next: "c10level6",
     needs: { tex: ["asphalt", "concrete", "grass", "dirt", "wood", "water", "leather", "fabric", "bark", "z_stuc", "z_baksteen", "z_golf", "r_kassei", "gravel"], packs: ["b_spul", "b_mens_g", "b_mens_directeur", "b_mens_broeder", "z_stad", "r_holland", "r_mens_c", "flora", "cars", "z_bloed", "z_wapens", "z_los", "b_buiten"], sky: "z_lente" },
     fov: 70,
@@ -423,7 +423,7 @@
         S.as = min(S.as + S.av * dt, PAAL - 4);
         S.ad = c7.ease(S.ad, c7.clamp(r.d * 0.6, -1.4, 1.4), 1, dt);
         if (vol && gap < 24 && (S.toet -= dt) < 0) (S.toet = 5), H.say("TOET TOET!", "“Meneer Jansen! Aan de kant!”", 1500, "#ff9a7a");
-        if (gap < 4.6 && r.s < PAAL - 2 && !S.ended) return this.mis(S, "De directeur heeft je klemgereden. Hij heeft niet eens zijn richting aangegeven.");
+        if (gap < 4.6 && r.s < PAAL - 2 && !S.ended) return this.mis(S, "De directeur heeft je klemgereden. Ze heeft niet eens haar richting aangegeven.");
         if (S.as > PAAL - 7 && r.s > PAAL + 3) c7.once(S, "paal", "PAALTJES!", "“Verdorie! Ria! Pak de fiets!”", 2800, "#9fe8a8");
         const p = S.path.at(S.as, S.ad, (S.aq ||= {}));
         S.auto.position.set(p.x, p.y + 0.02, p.z);
@@ -477,7 +477,7 @@
         const p = S.path.at(KRUIS, c7.lerp(-15, S.adx, k), (S.aq ||= {}));
         S.auto.position.set(p.x, p.y + 0.03, p.z);
         S.auto.rotation.set(0, p.yaw - PI / 2, 0);
-        if (k > 0.05) c7.once(S, "kruis", "DE DIRECTEUR!", "Hij zet zijn auto dwars. Rechts over de stoep!", 2600, "#ff9a7a");
+        if (k > 0.05) c7.once(S, "kruis", "DE DIRECTEUR!", "Ze zet haar auto dwars. Rechts over de stoep!", 2600, "#ff9a7a");
       } else S.auto2 = 0;
       // Karim, on foot, arms wide
       S.ks = 1352;
@@ -557,7 +557,7 @@
       this.zicht(dt, S, t);
       c7.post.u.waas.value = c7.ease(c7.post.u.waas.value, 0.1, 2, dt);
       if (S.ended) return;
-      if (r.s > 78) c7.once(S, "dir", "Daar is de directeur!", "Snel, naar de paaltjes. Daar kan hij niet door.", 2800, "#ff9a7a");
+      if (r.s > 78) c7.once(S, "dir", "Daar is de directeur!", "Snel, naar de paaltjes. Daar kan ze niet door.", 2800, "#ff9a7a");
       if (r.s > PAAL - 45) c7.once(S, "mik", "Mik tussen de paaltjes", "", 1500, "#ffd98a");
       if (r.s > 470) c7.once(S, "schaap", "Schapen op het fietspad", "Rem even af, of zoek een gaatje", 2300, "#ffd98a");
       if (r.s > 745) c7.once(S, "brug", "De brug op", "Turbo helpt", 1500, "#ffd98a");

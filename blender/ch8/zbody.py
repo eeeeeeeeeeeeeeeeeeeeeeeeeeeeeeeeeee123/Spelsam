@@ -143,19 +143,25 @@ def merge(hi):
 def zhead(s, res=0.0030):
     dead, fem, old = s.get("dead", True), s.get("female", False), s.get("old", 0.0)
     tone, seed = s.get("tone", "c79a7c"), s.get("seed", 0)
-    j = 0.90 if fem else 1.0
+    lief = s.get("lief", False)  # a young, soft face that is seen from close by
+    j = 0.80 if lief else 0.90 if fem else 1.0
     gape = 0.024 if dead else 0.0
     h = Sdf(0.02)
     h.ell((0, -0.012, 0.130), (0.076, 0.094, 0.086), k=0.02)
     h.ell((0, 0.030, 0.066), (0.052 * j, 0.054, 0.056), k=0.03)
     h.ell((0, 0.050, 0.022 - gape), (0.028 * j, 0.027, 0.018), k=0.026)  # chin
     for x in (-1, 1):
-        h.ell((x * 0.045, 0.040, 0.078), (0.018, 0.022, 0.015), k=0.018)  # cheekbone
+        h.ell((x * 0.045, 0.040, 0.078 - 0.008 * lief), (0.018, 0.022, 0.015 + 0.006 * lief), k=0.018 + 0.014 * lief)  # cheekbone
         h.cap((x * 0.056 * j, -0.004, 0.055), (x * 0.030 * j, 0.046, 0.022 - gape), 0.013, 0.012, k=0.022)  # jaw
-        h.ell((x * 0.030, 0.071, 0.112), (0.028, 0.015, 0.0095), k=0.012)  # brow
+        h.ell((x * 0.030, 0.071 - 0.0045 * lief, 0.112 + 0.003 * lief), (0.028, 0.015, 0.0095), k=0.012 + 0.008 * lief)  # brow
         if dead or old > 0.4:
             h.sub((x * 0.056, 0.055, 0.046), (0.017, 0.024, 0.024), k=0.022)  # hollow cheeks
-    if not s.get("nonose"):
+    if lief:
+        h.cap((0, 0.076, 0.100), (0, 0.0945, 0.0725), 0.0068, 0.0082, k=0.012)
+        for x in (-1, 1):
+            h.ell((x * 0.0085, 0.086, 0.0685), (0.0062, 0.0080, 0.0058), k=0.006)
+            h.sub((x * 0.0048, 0.0910, 0.0640), (0.0024, 0.0045, 0.0026), k=0.002)
+    elif not s.get("nonose"):
         h.cap((0, 0.076, 0.104), (0, 0.099, 0.070), 0.0085, 0.0115, k=0.012)
         for x in (-1, 1):
             h.ell((x * 0.011, 0.088, 0.066), (0.008, 0.010, 0.0075), k=0.006)
@@ -164,21 +170,27 @@ def zhead(s, res=0.0030):
         h.sub((0, 0.092, 0.074), (0.010, 0.016, 0.015), k=0.006)
     for x in (-1, 1):
         h.sub((x * 0.031, 0.094, 0.0955), (0.0175, 0.0165, 0.0120), k=0.010)
-        h.ell((x * 0.0775, -0.012, 0.082), (0.0075, 0.018, 0.029), rot=(0.2, 0, x * -0.35), k=0.006)
+        h.ell((x * (0.0775 - 0.004 * lief), -0.012, 0.082), (0.0075, 0.018 - 0.004 * lief, 0.029 - 0.007 * lief), rot=(0.2, 0, x * -0.35), k=0.006)
         h.sub((x * 0.083, -0.007, 0.084), (0.005, 0.010, 0.017), rot=(0.2, 0, x * -0.35), k=0.004)
     if dead:
         h.ell((0, 0.079, 0.0475), (0.023, 0.011, 0.0058), k=0.008)
         h.ell((0, 0.066, 0.031 - gape), (0.021, 0.011, 0.0060), k=0.008)
         h.sub((0, 0.082, 0.037 - gape * 0.5), (0.0215, 0.036, 0.0110 + gape * 0.20), k=0.004)
+    elif lief:  # a small smile
+        h.ell((0, 0.0785, 0.0436), (0.0150, 0.0085, 0.0040), k=0.009)
+        h.ell((0, 0.0770, 0.0338), (0.0125, 0.0090, 0.0052), k=0.009)
+        for x in (-1, 1):
+            h.ell((x * 0.0135, 0.0735, 0.0408), (0.0080, 0.0070, 0.0040), k=0.010)
+            h.sub((x * 0.0080, 0.0885, 0.0392), (0.0085, 0.0050, 0.0010), rot=(0, x * -0.22, 0), k=0.0022)
     else:
         h.ell((0, 0.079, 0.0440), (0.021, 0.010, 0.0060), k=0.008)
         h.ell((0, 0.077, 0.0335), (0.018, 0.010, 0.0062), k=0.007)
         h.sub((0, 0.0905, 0.0385), (0.023, 0.006, 0.0015), k=0.003)
     h.cap((0, -0.030, 0.06), (0, -0.040, -0.085), 0.050 * j, 0.054 * j, k=0.03)
-    for x in (-1, 1):  # neck tendons
+    for x in () if lief else (-1, 1):  # neck tendons
         h.cap((x * 0.048, -0.02, 0.055), (x * 0.018, 0.012, -0.075), 0.012, 0.010, k=0.012)
     bites = s.get("facebite", [])
-    wr = 0.0009 + 0.0022 * old + (0.0008 if dead else 0)
+    wr = 0.0001 if lief else 0.0009 + 0.0022 * old + (0.0008 if dead else 0)
 
     def nz(P):
         z = P[..., 2]
@@ -192,9 +204,13 @@ def zhead(s, res=0.0030):
     ob = h.mesh(res, None, "kop", noise=nz)
     P = getco(ob)
     p = skin(P, tone, dead, seed)
+    if lief:  # even skin, a blush
+        p.c = p.c * 0.35 + np.array(hexc(tone)[:3]) * 0.65
+        for x in (-1, 1):
+            p.over(hexc("d8786a"), ss(1.2, 0.1, np.linalg.norm((P - (x * 0.046, 0.060, 0.070)) / (0.022, 0.03, 0.017), axis=1)) * 0.38)
     for x in (-1, 1):
         d = np.linalg.norm((P - (x * 0.031, 0.078, 0.095)) / (0.026, 0.03, 0.021), axis=1)
-        p.over(hexc("4a3234") if dead else hexc("9c6a58"), ss(1.25, 0.6, d) * (0.85 if dead else 0.45))
+        p.over(hexc("4a3234") if dead else hexc("9c6a58"), ss(1.25, 0.6, d) * (0.85 if dead else 0.12 if lief else 0.45))
     mo = np.linalg.norm((P - (0, 0.078, 0.038 - gape * 0.5)) / (0.028, 0.034, 0.017 + gape * 0.35), axis=1)
     if dead:
         p.over(hexc("3a0d0c"), ss(1.15, 0.8, mo), 0.3)
@@ -209,7 +225,7 @@ def zhead(s, res=0.0030):
         p.c = mix(p.c, q_.c, k_)
         p.r = p.r * (1 - k_) + q_.r * k_
     else:
-        p.over(hexc("a4503f") if not fem else hexc("a83a40"), ss(1.0, 0.6, np.linalg.norm((P - (0, 0.085, 0.0385)) / (0.022, 0.02, 0.0095), axis=1)) * 0.75, 0.4)
+        p.over(hexc("a4503f") if not fem else hexc("a83a40"), ss(1.0, 0.6, np.linalg.norm((P - np.column_stack([0 * P[:, 0], 0 * P[:, 0] + 0.085, 0.0385 + (0.26 if lief else 0) * np.abs(P[:, 0])])) / (0.022, 0.02, 0.0095), axis=1)) * (0.6 if lief else 0.75), 0.4)
         p.over(hexc("d08870"), ss(1.2, 0.3, np.linalg.norm((P - (0, 0.1, 0.070)) / (0.014, 0.02, 0.012), axis=1)) * 0.5)
     if s.get("stubble"):
         w = ss(0.064, 0.050, P[:, 2]) * ss(0.0, 0.03, P[:, 1]) * ss(-0.03, 0.0, P[:, 2]) * (0.4 + 0.6 * n3(P, 300, 1, 5)) * (mo > 1)
@@ -226,7 +242,7 @@ def zhead(s, res=0.0030):
 
     for x in (-1, 1):
         e = (x * 0.031, 0.0730, 0.0955)
-        o = sphere(0.0130, e, seg=40, rings=26)
+        o = sphere(0.0136 if lief else 0.0130, e, seg=40, rings=26)
         q = Paint(getco(o), hexc("d8d2bd") if dead else hexc("e6e0d6"), 0.12)
         a = np.hypot(q.P[:, 0] - e[0], q.P[:, 2] - e[2] + 0.0004)
         f = q.P[:, 1] > e[1]
@@ -239,16 +255,18 @@ def zhead(s, res=0.0030):
             q.over((0.004, 0.004, 0.004), ss(0.0034, 0.0028, a) * f)
         paintmesh(o, q)
         parts.append(o)
-        lid = lambda lo, hi: place(lathe([(0.0141 * math.cos(t), 0.0141 * math.sin(t)) for t in np.linspace(math.radians(lo), math.radians(hi), 9)], 40, None, angle=180), e, (math.radians(-14), 0, 0))
-        up = lid(20 if dead else 26, 88)
+        lid = lambda lo, hi: place(lathe([((0.0146 if lief else 0.0141) * math.cos(t), (0.0146 if lief else 0.0141) * math.sin(t)) for t in np.linspace(math.radians(lo), math.radians(hi), 9)], 40, None, angle=180), e, (math.radians(-14), 0, 0))
+        up = lid(20 if dead else 30 if lief else 26, 88)
         dn = lid(-88, -14 if dead else -8)
         for o in (up, dn):
             q = skin(getco(o), tone, dead, seed)
-            q.mul(np.full(len(q.P), 0.62 if dead else 0.85))
+            q.mul(np.full(len(q.P), 0.62 if dead else 0.96 if lief else 0.85))
+            if lief and o is up:  # lashes
+                q.over(hexc("2a1a12"), ss(0.0046, 0.0030, np.abs(q.P[:, 2] - e[2] - 0.004)) * (q.P[:, 1] > e[1] + 0.006) * 0.8)
             paintmesh(o, q)
             parts.append(o)
         if s.get("brow", True):
-            b = tube([(x * 0.013, 0.0905, 0.1115), (x * 0.032, 0.0915, 0.1155), (x * 0.049, 0.077, 0.110)], r=[0.0030, 0.0046, 0.0016], seg=8, n=6, flat=0.6)
+            b = tube([(x * 0.013, 0.0905, 0.1115), (x * 0.032, 0.0915, 0.1155), (x * 0.049, 0.077, 0.110)], r=[0.0014, 0.0022, 0.0008] if lief else [0.0030, 0.0046, 0.0016], seg=8, n=6, flat=0.6)
             add(b, hexc(s.get("hair", "6b6660")), 0.8)
     if dead:  # teeth
         r_ = np.random.default_rng(seed)
@@ -283,7 +301,12 @@ def zhead(s, res=0.0030):
             g.ell((0, -0.115, 0.165), (0.036, 0.034, 0.034), k=0.012)
         if hs == "staart":
             g.path([(0, -0.10, 0.15), (0, -0.145, 0.12), (0, -0.15, 0.02), (0, -0.13, -0.08)], [0.022, 0.028, 0.022, 0.006], k=0.02)
-        g.sub((0, 0.118, 0.070), (0.078, 0.092, 0.098), rot=(0.16, 0, 0), k=0.012)
+        if hs == "bruid":  # shoulder length, waved, a parting at the side
+            g.ell((0, -0.056, 0.085), (0.086, 0.060, 0.090), k=0.03)
+            for x in (-1, 1):
+                g.path([(x * 0.066, 0.012, 0.150), (x * 0.081, 0.004, 0.090), (x * 0.078, -0.004, 0.030), (x * 0.088, -0.002, -0.030), (x * 0.070, 0.012, -0.072)], [0.020, 0.021, 0.024, 0.022, 0.010], k=0.02)
+            g.ell((0, -0.066, -0.01), (0.080, 0.036, 0.075), k=0.03)
+        g.sub((0, 0.118, 0.070 if not lief else 0.074), (0.078 - 0.012 * lief, 0.092, 0.098 - 0.018 * lief), rot=(0.16, 0, 0), k=0.012)
         if hs in ("kort", "knot", "staart"):
             g.sub((0, -0.02, 0.00), (0.2, 0.2, 0.075), k=0.02)
         if hs == "krans":  # bald on top, a ring of hair at the sides
@@ -299,6 +322,19 @@ def zhead(s, res=0.0030):
                 q.over(DRIED, ss(0.60, 0.72, n3(q.P, 13, 3, seed + 6)) * 0.8, 0.5)
             paintmesh(a, q)
             parts.append(a)
+    if s.get("sluier"):  # a veil that falls from the back of the head, and a little wreath
+        g = Sdf(0.01)
+        g.path([(0, -0.050, 0.196), (0, -0.092, 0.150), (0, -0.132, 0.040), (0, -0.165, -0.12), (0, -0.185, -0.34)], [0.052, 0.080, 0.105, 0.135, 0.165], k=0.05)
+        g.sub((0, 0.075, 0.10), (0.20, 0.120, 0.30), k=0.006)
+        g.sub((0, 0.040, -0.16), (0.34, 0.170, 0.34), k=0.01)
+        a = g.mesh(0.0042, None, "sluier", noise=lambda Q: 0.0050 * np.sin(np.arctan2(Q[..., 0], -Q[..., 1] + 0.02) * 17 + 2 * Q[..., 2] * 9) * ss(0.20, 0.02, Q[..., 2]), post=lambda D, G: np.maximum(D, -G[..., 2] - 0.36))
+        q = Paint(getco(a), hexc("f6f6f4"), 0.85)
+        q.mul(0.90 + 0.16 * n3(q.P * (1, 1, 0.1), 60, 2, 5))
+        paintmesh(a, q)
+        parts.append(a)
+        for i in range(17):
+            t = -1.45 + 2.9 * i / 16
+            add(sphere(0.0105 if i % 2 else 0.0085, (0.088 * math.sin(t), -0.020 + 0.092 * math.cos(t) * 0.72, 0.200 - 0.022 * math.cos(t) - 0.016 * abs(math.sin(t))), seg=8, rings=6), hexc("f4f0e6" if i % 3 else "e8b8b4"), 0.7)
     if s.get("glasses"):
         gm = hexc(s["glasses"])
         for x in (-1, 1):
@@ -688,7 +724,7 @@ def zbody(name, s):
         out.append(Part(merge(pcs), jn, lambda V, kn=kn: ss(0.060, -0.060, V[:, 2] - kn[2]), 1050, 0.95))
     hd = zhead(s)
     zn = P["neck"][2]
-    out.append(Part(hd, 2, lambda V: ss(zn - 0.03, zn + 0.05, V[:, 2]), 2900 if s.get("style") != "krul" else 3400, 1.75))
+    out.append(Part(hd, 2, lambda V: ss(zn - 0.03, zn + 0.05, V[:, 2]), s.get("koptris", 2900 if s.get("style") != "krul" else 3400), 1.75))
     return out
 
 

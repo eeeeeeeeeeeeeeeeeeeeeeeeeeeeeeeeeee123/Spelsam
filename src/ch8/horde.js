@@ -181,6 +181,9 @@
           set(ELL, 0.25 + (this.aim ? 0.35 : 0));
           set(ELR, 0.25 + (this.aim ? 0.6 : 0));
           set(HEAD, sway * 0.5, sin(t * 0.5 + s) * 0.2);
+          // carrying something in both arms
+          if (this.dans) set(SHL, 0.78 * this.dans, 0, 0.20), set(SHR, 0.74 * this.dans, 0, -0.20), set(ELL, 0.55, -0.1), set(ELR, 0.55, 0.1), set(HEAD, 0.05, 0);
+          if (this.draag) set(SHL, 0.30 * this.draag, 0, 0.10), set(SHR, 0.36 * this.draag, 0, -0.10), set(ELL, 1.02 * this.draag, -0.95), set(ELR, 0.96 * this.draag, 0.95), set(HEAD, -0.30 * this.draag);
         }
         if (this.hurk) {
           const h = this.hurk;

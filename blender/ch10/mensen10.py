@@ -32,7 +32,15 @@ W["winterv"] = dict(top="6a2a3a", legs="2a2a30", shoes="2a1a14", skin="licht", c
 W["opazit"] = {**W["opa1"], "pose": ZITTEN}
 W["omazit"] = {**W["oma1"], "pose": ZITTEN}
 W["omazit2"] = {**W["oma2"], "pose": ZITTEN, "dress": False}
-SETS = dict(g="oma1,oma2,opa1,opa2,zusterw,verkoper,jongen,meisje,winterv,opazit,omazit,omazit2")
+# people from long ago
+W["kind1"] = dict(top="6a7078", legs="4a3a2a", shoes="4a2e1c", skin="licht", headkw=dict(hair="a8843a", style="kort"))
+W["kind2"] = dict(top="7a2f28", legs="3a4456", shoes="3a2418", skin="licht", headkw=dict(hair="3a2414", style="kort"))
+W["kind3"] = dict(top="5a7a4a", legs="5a7a4a", shoes="4a2e1c", skin="licht", female=True, dress=True, headkw=dict(hair="6a4424", style="paard"))
+W["marietje"] = dict(top="3a6aa8", legs="3a6aa8", shoes="8a2a24", skin="licht", female=True, dress=True, headkw=dict(hair="c8963c", style="paard"), extra=lambda P: [sphere(0.045, P["neck"] + (0.05 * s, -0.125, 0.20), (1, 0.4, 0.7), 12, 8, KL("c8302a")) for s in (-1, 1)])
+W["roosje"] = dict(top="c8302a", legs="35507a", shoes="f0f0ec", skin="licht", female=True, headkw=dict(hair="7a4a26", style="paard"))
+W["soldaat"] = dict(top="4e5434", legs="4e5434", shoes="14110e", skin="licht", helm="3c4228", fat=1.08, headkw=dict(hair="7a4e2a", style="kort"), extra=lambda P: [cyl(0.155, 0.045, P["pelvis"] + (0, 0, 0.13), seg=24, m=KL("5a4a30"))])
+W["bruid"] = dict(top="f2efe8", legs="f2efe8", shoes="f4f4f0", skin="licht", female=True, dress=True, headkw=dict(hair="c8963c", style="lang"), extra=lambda P: [lathe([(0.12, -0.05), (0.145, 0.0), (0.115, 0.06)], 18, KL("fbfaf6"), loc=P["neck"] + (0, 0.02, 0.0))])
+SETS = dict(g="oma1,oma2,opa1,opa2,zusterw,verkoper,jongen,meisje,winterv,opazit,omazit,omazit2", h="kind1,kind2,kind3,marietje,roosje,soldaat,bruid")
 
 if __name__ == "__main__":
     letter = sys.argv[1]

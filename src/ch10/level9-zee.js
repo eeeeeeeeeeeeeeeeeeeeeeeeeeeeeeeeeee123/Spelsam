@@ -11,7 +11,7 @@
   // ---- the station: two platforms that end at the same square; x of the edge, side of the track
   const SPOOR = [{ x: -10, s: -1 }, { x: -4, s: 1 }, { x: 4, s: -1 }, { x: 10, s: 1 }];
   const DZ = [2.45, -16.45, -19.85];
-  const VERTREK = 135;
+  const VERTREK = 155;
   // ---- the train: two coaches, z of their middle
   const ZB = 400;
   const VT = 27;
@@ -362,7 +362,7 @@
       // ================================================= people
       S.nav = S.navA;
       S.me = new c7.Opa(S, { x: 0, z: 22, yaw: 0, speed: 1.42, waas: 0.38, rollator: true, tired: 0.12, rest: 0.08, duck: 0.45, floor: (x, z) => (S.zone === 2 ? hC(x, z) : 0) });
-      S.ria = new c7.Wacht(S, "mens_zuster", [[9, 13.5, 1.5, 0.3], [-9, 13.5, 2, -0.3], [-9, 22.5, 1, -PI / 2], [8, 24, 2.5, PI / 2]], { naam: "ZUSTER RIA", v: 0.85, zicht: 8.5 });
+      S.ria = new c7.Wacht(S, "mens_zuster", [[9, 13.5, 1.5, 0.3], [-9, 13.5, 3, -0.3], [-9, 22.5, 2, -PI / 2], [8, 24, 2.5, PI / 2]], { naam: "ZUSTER RIA", v: 0.8, zicht: 7.5 });
       S.karim = new c7.Wacht(S, "mens_broeder", [[-8.4, 6, 1.5, 0], [-8.4, -22, 2.5, PI], [-5.6, 6, 0.5], [5.6, 6, 1.5, 0], [5.6, -22, 2.5, PI], [8.4, 6, 0.5]], { naam: "BROEDER KARIM", v: 0.95, zicht: 9 });
       S.nav = S.navB;
       const rt = [];
@@ -419,7 +419,7 @@
       const c = S.cp || 0;
       S.con.blind = false;
       S.con.snel = 1;
-      Object.assign(S, { klaar: true, zit: 0, zitk: 0, een: [], deurK: 0, streng: 0.85, tA: VERTREK, wissel: 0, omT: 5, rit: { s: 12, v: 0, h: 0, stop: 0, t: 0 }, zonT: ZONT, zonH: 1, flits: 0, eind: 0 });
+      Object.assign(S, { klaar: true, zit: 0, zitk: 0, een: [], deurK: 0, streng: 0.7, tA: VERTREK, wissel: 0, omT: 5, rit: { s: 12, v: 0, h: 0, stop: 0, t: 0 }, zonT: ZONT, zonH: 1, flits: 0, eind: 0 });
       this.zet(S, c);
       // which train goes where, this time
       const l = [0, 1, 2, 3].sort(() => R() - 0.5);
@@ -500,7 +500,7 @@
     // ------------------------------------------------ the station
     station(dt, S, t) {
       S.tA -= dt;
-      if (S.tA < 82 && !S.wissel) {
+      if (S.tA < 96 && !S.wissel) {
         // at the last moment, another platform
         const a = S.naar.indexOf(ZEE);
         const b = pick([0, 1, 2, 3].filter((i) => i !== a && Math.floor(i / 2) !== Math.floor(a / 2)));
