@@ -104,7 +104,7 @@
       const vib = sin(this.t * 71) * 0.0005 + (sin(this.t * 19.3) + sin(this.t * 31.7)) * 0.0022 * rough;
       this.sus.position.y = vib - this.bump * 0.045;
       this.sus.rotation.set(-this.dive, 0, this.roll + sin(this.t * 13.1) * 0.0022 * rough);
-      const turn = c7.clamp((abs(v) > 0.5 ? Math.atan((2.0 * this.w) / Math.max(abs(v), 2)) * Math.sign(v || 1) * 5 : this.steer * 1.2) + this.steer * 0.35, -1.9, 1.9);
+      const turn = c7.clamp((abs(v) > 0.5 ? Math.atan((2.0 * this.w) / Math.max(abs(v), 2)) * Math.sign(v || 1) * 5 : this.steer * 1.2) + this.steer * 0.35, -(this.o.wmax || 1.9), this.o.wmax || 1.9);
       this.wt = c7.ease(this.wt || 0, turn, 10, dt);
       this.wheel.quaternion.copy(this.wq).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -this.wt));
       if (this.nd) this.nd.quaternion.copy(this.nq).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ((220 - 260 * c7.clamp((abs(v) * 3.6) / (this.o.dial || 120), 0, 1.02)) * PI) / 180));
