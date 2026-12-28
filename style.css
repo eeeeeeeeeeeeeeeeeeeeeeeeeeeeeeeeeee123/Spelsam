@@ -310,6 +310,7 @@ button:active {
 
 .overlay {
   overflow-y: auto;
+  justify-content: safe center;
 }
 
 .menu {
@@ -460,8 +461,12 @@ body.wide .overlay p {
 }
 
 #introMap {
-  width: min(560px, 94%);
-  height: auto;
+  position: static;
+  flex: none;
+  width: auto;
+  max-width: 94%;
+  height: 36%;
+  aspect-ratio: 920 / 430;
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
 }
