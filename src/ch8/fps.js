@@ -11,6 +11,7 @@
     bijl: { model: "bijl", type: "slag", name: "Brandbijl", dmg: 105, reach: 2.0, time: 0.8, cone: 0.7, push: 3.5, big: true },
     geweer: { model: "geweer", type: "vuur", name: "Jachtgeweer", clip: 2, pellets: 9, dmg: 17, spread: 0.045, range: 26, rate: 0.42, load: 1.7, big: true, push: 2.2, kick: 1 },
     buks: { model: "buks", type: "vuur", name: "Buks", clip: 5, pellets: 1, dmg: 85, spread: 0.002, range: 90, rate: 0.75, load: 1.9, big: true, push: 1.6, kick: 0.7 },
+    scherp: { model: "buks", type: "vuur", name: "Scherpschuttersbuks", clip: 5, pellets: 1, dmg: 105, spread: 0.0008, range: 260, rate: 0.85, load: 2.0, big: true, push: 1.0, kick: 0.6 },
     vlam: { model: "vlam", type: "gas", name: "Vlammenwerper", clip: 100, dmg: 70, range: 8 },
   };
 
@@ -96,6 +97,7 @@
           }
           // the lamps themselves go out with the light
           if (/^tl_|^lamp|^scherm|^sneeuw/.test(m.name)) c7.hook(m, "uit", (s) => (s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance *= uLk * uLk;")));
+          if (/^alarm/.test(m.name)) c7.hook(m, "alarm", (s) => ((s.uniforms.uLk2 = S.lk2), (s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance *= uLk2;"))));
           mats.set(key, m);
         }
         x.material = mats.get(key);
@@ -221,8 +223,9 @@
       const cv = document.getElementById("gameCanvas");
       const mv = (e) => {
         if (document.pointerLockElement !== cv || c7.S !== this.S || this.S.ended) return;
-        this.yaw -= e.movementX * 0.0022;
-        this.pitch = c7.clamp(this.pitch - e.movementY * 0.0022, -1.2, 1.2);
+        const k = 0.0022 * (this.o.mouseK?.() ?? 1);
+        this.yaw -= e.movementX * k;
+        this.pitch = c7.clamp(this.pitch - e.movementY * k, -1.2, 1.2);
         this.sway = c7.clamp(this.sway + e.movementX * 0.0006, -0.08, 0.08);
       };
       document.addEventListener("mousemove", mv);
@@ -248,11 +251,12 @@
       const fz = -cos(this.yaw);
       let best = null;
       let bs = 1e9;
-      for (const q of this.S.horde.all) {
+      // S.marks: other things worth shooting at { x, y (minus eye height), z, scale: 1 }
+      for (const q of this.S.marks ? this.S.horde.all.concat(this.S.marks) : this.S.horde.all) {
         const dx = q.x - this.x;
         const dz = q.z - this.z;
         const l = Math.hypot(dx, dz);
-        if (l > max || l < 0.01) continue;
+        if (l > max || l < 0.01 || q.hide) continue;
         const a = Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz);
         if (abs(a) > cone + 0.35 / l) continue;
         const s = abs(a) * 3 + l * 0.12;
@@ -277,7 +281,7 @@
       this.run = !!run && f > 0;
       const sp = (this.o.speed || 2.7) * (this.run ? 1.45 : 1) * (inp.slow ?? 1) * (sneak ? 0.55 : 1) * (f < 0 ? 0.7 : 1);
       // the keys turn slowly at first, so that you can aim with them
-      this.turn = tr ? c7.ease(this.turn, tr * 2.25, tr * this.turn < 0 ? 20 : 4.2, dt) : c7.ease(this.turn, 0, 22, dt);
+      this.turn = tr ? c7.ease(this.turn, tr * 2.25 * (inp.tk ?? 1), tr * this.turn < 0 ? 20 : 4.2, dt) : c7.ease(this.turn, 0, 22, dt);
       this.yaw -= this.turn * dt;
       this.sway = c7.ease(this.sway, this.turn * 0.018, 6, dt);
       const n = Math.hypot(f, st) || 1;
@@ -319,16 +323,17 @@
       const w = this.w;
       // help with aiming: up and down goes by itself with the keys, left and right a little
       if (w && w.type !== "geen" && !this.locked && can) {
-        const t = this.target(w.type === "slag" ? 3 : 16, w.type === "slag" ? 0.6 : 0.16);
+        const t = this.target(w.type === "slag" ? 3 : this.o.aim || 16, w.type === "slag" ? 0.6 : (inp.cone ?? 0.16));
         const eye = this.y + this.eye();
         let want = this.o.pitch || 0;
         if (t) {
-          const hy = t.q.y + (t.q.state === "kruip" ? 0.25 : w.type === "slag" ? 1.45 : 1.38) * t.q.scale;
+          const hy = t.q.y + (t.q.state === "kruip" ? 0.25 : w.type === "slag" ? 1.45 : (t.q.aimY ?? 1.38)) * t.q.scale;
           want = Math.atan2(hy - eye, t.l);
           if (!tr || abs(t.a) < 0.05) this.yaw -= t.a * Math.min(1, dt * (w.type === "slag" ? 5 : 3.2));
         }
-        this.pitch = c7.ease(this.pitch, want, t ? 8 : 2.5, dt);
+        if (!inp.look || t) this.pitch = c7.ease(this.pitch, want, t ? 8 : 2.5, dt);
       }
+      if (inp.look && can) this.pitch = c7.clamp(this.pitch + ((G.held.up ? 1 : 0) - (G.held.down ? 1 : 0)) * inp.look * dt, -1.2, 1.2);
       if (can && (G.held.action || (G.mouseDown && this.locked) || S.trigger > 0)) this.attack(dt);
       else this.gas = false;
       this.weapon(dt);
@@ -344,7 +349,7 @@
       this.apply(dt, inp);
     }
     eye() {
-      return (this.o.eye || 1.6) - this.crouch * 0.6;
+      return (this.o.eye || 1.6) - this.crouch * (this.o.duck || 0.6);
     }
     apply(dt, inp = {}) {
       const b = Math.min(1, (this.v || 0) / 2.6);
@@ -413,7 +418,9 @@
         const { o, d } = this.ray(w.spread * (0.3 + R()));
         const wall = S.nav?.ray(o.x, o.z, d.x, d.z, w.range);
         const cosP = Math.hypot(d.x, d.z) || 1;
-        const far = wall ? wall.t / cosP : w.range;
+        let far = wall ? wall.t / cosP : w.range;
+        const bl = S.block?.(o, d); // cover out in the open
+        if (bl && bl < far) far = bl;
         const h = S.horde?.ray(o, d, far, this.locked ? 1 : 1.35);
         if (h) {
           any = true;
@@ -424,8 +431,10 @@
         } else if (wall && i < 5) {
           const y = o.y + d.y * far;
           this.spark(wall.x, y, wall.z, wall.nx, wall.nz);
+        } else if (bl && bl === far) {
+          this.spark(o.x + d.x * far, o.y + d.y * far, o.z + d.z * far, -d.x, -d.z);
         } else if (d.y < 0 && i < 5) {
-          const t = (o.y - this.floor(this.x, this.z)) / -d.y;
+          const t = (o.y - (this.o.low ?? this.floor(this.x, this.z))) / -d.y;
           if (t < w.range) this.spark(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, 0, 0);
         }
         S.onRay?.(o, d, far, h);

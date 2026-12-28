@@ -146,6 +146,16 @@
           set(ELR, 0.25 + (this.aim ? 0.6 : 0));
           set(HEAD, sway * 0.5, sin(t * 0.5 + s) * 0.2);
         }
+        if (this.hurk) {
+          const h = this.hurk;
+          set(HPL, 1.75 * h);
+          set(HPR, 1.15 * h);
+          set(KNL, -2.0 * h);
+          set(KNR, -2.05 * h);
+          set(CHEST, -0.42 * h);
+          set(HEAD, 0.25 * h);
+          dy = -0.50 * h;
+        }
         if (this.sit) {
           set(HPL, 1.5);
           set(HPR, 1.5);
@@ -240,6 +250,24 @@
         set(ELR, 0.8 * a);
         set(HPL, 0.9 * a * c7.smooth(0.2, 0.6, q));
         set(KNL, -1.5 * a * c7.smooth(0.2, 0.6, q));
+      } else if (st === "lig") {
+        // flat on the back in a bed; cramp = shaking all over, 0..1
+        const c = this.cramp || 0;
+        const h = sin(t * 31 + s) * c;
+        const g = sin(t * 23 + s * 2) * c;
+        rx = PI / 2 - 0.06;
+        dy = 0.10 + abs(h) * 0.03;
+        set(CHEST, 0.10 + sin(t * 1.6) * 0.03 - 0.35 * c * (0.6 + 0.4 * sin(t * 9)), 0, g * 0.08);
+        set(HEAD, 0.28 - 0.5 * c, sin(t * 0.7 + s) * 0.25 + h * 0.35, 0);
+        set(SHL, 0.02 + g * 0.35, 0, -0.10 - 0.3 * c);
+        set(SHR, 0.02 - h * 0.35, 0, 0.10 + 0.3 * c);
+        set(ELL, 0.10 + 1.0 * c + h * 0.2);
+        set(ELR, 0.55 + 0.6 * c - g * 0.2);
+        set(HPL, 0.06 + Math.max(0, g) * 0.35);
+        set(HPR, 0.04 + Math.max(0, h) * 0.35);
+        set(KNL, -0.10 - Math.max(0, g) * 0.6);
+        set(KNR, -0.08 - Math.max(0, h) * 0.6);
+        k = c > 0.05 ? 20 : 4;
       } else if (st === "dood") {
         // falling over, then lying still
         const f = this.fall;

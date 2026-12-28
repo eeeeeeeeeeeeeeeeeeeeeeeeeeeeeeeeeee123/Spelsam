@@ -69,19 +69,7 @@
         return c7.mtx(q.x, q.y + dy, q.z, q.yaw + ry, sc);
       };
       const rnd = c7.rng(21);
-      const rust = (root, k = 1) =>
-        c7.variant(root, "roest", (m) => {
-          if (/glas/.test(m.name)) m.roughness = 0.6;
-          m.emissiveIntensity = 0;
-          m.emissive?.setRGB(0, 0, 0);
-          c7.hook(m, "roest", (s) => {
-            s.uniforms.tRo = { value: c7.tex("concrete").c };
-            s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRo;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRo = position;");
-            s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vRo; uniform sampler2D tRo;").replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-              float ro_ = texture2D(tRo, vRo.yz * 0.31 + vRo.x * 0.2).g * 0.55 + texture2D(tRo, vRo.xy * 0.9 + vRo.z * 0.5).g * 0.45; ro_ = smoothstep(0.44, 0.60, ro_ + 0.10 * (0.7 - vRo.y) * ${k.toFixed(2)});
-              diffuseColor.rgb = mix(diffuseColor.rgb * 0.62 + 0.035, mix(vec3(0.16, 0.062, 0.025), vec3(0.075, 0.035, 0.02), texture2D(tRo, vRo.xy * 2.3).g), ro_ * ${k.toFixed(2)}); roughnessFactor = mix(max(roughnessFactor, 0.55), 0.95, ro_);`);
-          });
-        });
+      const rust = c7.rust;
       const shade = (m) => m.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
       const put = (pack, name, s, d, ry = 0, dy = 0, old = 0) => {
         const m = c7.model(pack, name);

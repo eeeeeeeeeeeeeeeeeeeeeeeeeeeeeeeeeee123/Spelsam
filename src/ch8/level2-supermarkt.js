@@ -55,12 +55,12 @@
       S.red.intensity = 0;
       const W = [["kassa", 10.0, -9.2], ["kassa", 6.2, -14.6], ["zakenman", 13.3, -11.0], ["loopster", 13.2, -19.4], ["arbeider", 16.8, -14.4], ["dikke", 20.2, -17.0], ["zakenman", 23.8, -9.6], ["kassa", 25.6, -17.4], ["loopster", 3.4, -18.4], ["arbeider", 27.6, -10.6], ["zakenman", 9.8, -20.0], ["kassa", 12.2, -2.2], ["arbeider", 16.0, -27.4], ["kassa", 11.6, -26.6], ["zakenman", 22.6, -6.3]];
       for (const [n, x, z] of W) Z.add(n, { x, z, yaw: R() * 6.28, hp: n === "dikke" ? 200 : 95, speed: n === "loopster" ? 1.25 : 0.85 + R() * 0.3, see: 2.3, sus: 0, dmg: n === "dikke" ? 18 : 13, r: n === "dikke" ? 0.42 : 0.3 });
-      this.next(S);
+      this.doel(S);
       S.goalFor = null;
       S.onDead = c7.bitten(L, ["Jij stond op hún boodschappenlijstje.", "Schoonmaakploeg naar gangpad drie…", "Henk staat nog steeds buiten te wachten."]);
     },
     // the arrow points at the closest thing you still need
-    next(S) {
+    doel(S) {
       const l = S.items.filter((i) => !i.got).sort((a, b) => Math.hypot(a.x - S.me.x, a.z - S.me.z) - Math.hypot(b.x - S.me.x, b.z - S.me.z));
       S.goal = l.length ? { x: l[0].x, z: l[0].z, label: l[0].name.split(" (")[0] } : { x: S.spots.uit[0], z: S.spots.uit[1], label: "De uitgang!" };
     },
@@ -68,7 +68,7 @@
       it.got = true;
       const n = S.items.filter((i) => !i.got).length;
       H.say(it.name, n ? `Nog ${n} ${n === 1 ? "ding" : "dingen"} op het lijstje` : "", 1700, "#ffd98a");
-      this.next(S);
+      this.doel(S);
       if (!n) {
         S.step = 1;
         S.alarm = 0.01;
@@ -148,7 +148,7 @@
       } else if ((S.nt = (S.nt || 0) - dt) < 0) {
         S.nt = 2;
         const g = S.goal;
-        this.next(S);
+        this.doel(S);
         if (g && g.x === S.goal.x && g.z === S.goal.z) S.goal = g;
       }
       if (S.step === 1 && Math.hypot(f.x - S.spots.uit[0], f.z - S.spots.uit[1]) < 1.4) {
