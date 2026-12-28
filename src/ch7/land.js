@@ -175,7 +175,7 @@
       const T = c7.T;
       this.g = new T.Group();
       const get = (n) => {
-        const m = c7.model("cars", n);
+        const m = c7.model(o.pack || "cars", n);
         m.traverse((x) => x.isMesh && (x.castShadow = x.receiveShadow = true));
         this.g.add(m);
         return m;
@@ -191,6 +191,8 @@
           this.len = 5.4;
           this.w = 2.0;
         }
+        if (o.len) this.len = o.len;
+        if (o.w) this.w = o.w;
       }
       S.scene.add(this.g);
     }

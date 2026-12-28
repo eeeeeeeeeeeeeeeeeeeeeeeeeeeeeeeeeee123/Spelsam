@@ -200,6 +200,17 @@
   function draw(scene, camera) {
     resize();
     renderer.info.reset();
+    // a driving mirror: the world to the rear, small, every other frame
+    const mi = c7.S?.mirror;
+    if (mi && mi.on !== false && (mi.n = (mi.n || 0) + 1) % 2) {
+      renderer.shadowMap.autoUpdate = false;
+      mi.hide.forEach((o) => (o.visible = false));
+      renderer.setRenderTarget(mi.rt);
+      renderer.clear();
+      renderer.render(scene, mi.cam);
+      mi.hide.forEach((o) => (o.visible = true));
+      renderer.shadowMap.autoUpdate = true;
+    }
     renderer.setRenderTarget(post.scene);
     renderer.clear();
     renderer.render(scene, camera);
@@ -323,7 +334,7 @@
       if (!o.isMesh) return;
       const m = o.material;
       if (m.userData.img_ && !m.map) {
-        const im = models.flora.img[m.userData.img_];
+        const im = Object.values(models).find((p) => p.img[m.userData.img_]).img[m.userData.img_];
         if (im.flipY) {
           im.flipY = false; // same way up as in Blender
           im.needsUpdate = true;
@@ -703,6 +714,17 @@ void ground(){
     c7.fogKey = "f" + [sun.x, sun.y, sun.z, ...glow, fall, base].map((x) => Number(x).toFixed(3)).join();
   }
   c7.fogKey = "";
+  // glass: mesh with uv 0..1; holder: what moves with the car; hide: what the mirror should not see
+  c7.mirror = (S, glass, holder, o = {}) => {
+    const rt = S.track(new T.WebGLRenderTarget(o.w || 384, o.h || 96, { type: T.HalfFloatType }));
+    const cam = new T.PerspectiveCamera(o.fov || 17, (o.w || 384) / (o.h || 96), 0.5, o.far || 6000);
+    cam.position.set(...(o.at || [0, 1.35, 0.6]));
+    cam.rotation.set(o.tilt || 0, Math.PI, 0, "YXZ");
+    holder.add(cam);
+    glass.material = new T.MeshBasicMaterial({ map: rt.texture, fog: false, toneMapped: false, side: T.DoubleSide });
+    glass.material.color.setScalar(o.dim ?? 0.85);
+    return (S.mirror = { rt, cam, hide: o.hide || [] });
+  };
   c7.follow = (S, p) => {
     // the shadow map moves with the player in whole texels, so shadows do not crawl
     const L = S.sun;
