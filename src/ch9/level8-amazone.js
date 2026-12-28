@@ -401,7 +401,7 @@
       });
       S.kai = [0, 1].map(() => S.kr.add({ on: false, st: 0, sc: 0.72 }));
       S.actK = [0, 1].map((i) => {
-        const a = { x: 0, z: 0, r: 4.2, label: "KAAIMAN! SLA!", on: () => S.fase === 3 && S.kai[i].st > 0.25 && S.kai[i].st < 1.75 && !S.kai[i].raak, do: () => this.slaKai(S, S.kai[i]) };
+        const a = { x: 0, z: 0, r: 6.2, label: "KAAIMAN! SLA!", on: () => S.fase === 3 && S.kai[i].st > 0.25 && S.kai[i].st < 1.75 && !S.kai[i].raak, do: () => this.slaKai(S, S.kai[i]) };
         S.acts.push(a);
         return a;
       });
