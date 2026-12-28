@@ -615,8 +615,8 @@
     status: () => "",
     stop(S) {
       if (S) S.bike.v = 0;
-      c7.post.u.waas.value = 0;
-      c7.post.u.rush.value = 0;
+      const u = c7.post.u;
+      if (u) u.waas.value = u.rush.value = 0; // nothing there yet when the level is skipped before it has loaded
     },
   }));
 })();

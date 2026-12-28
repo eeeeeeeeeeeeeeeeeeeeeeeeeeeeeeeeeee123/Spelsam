@@ -111,30 +111,34 @@
     const wit = o.sneeuw;
     const mat = c7.terrainMat({
       layers: wit
-        ? [{ tex: "snow", uv: 0.3, far: 0.12 }, { tex: "asphalt", uv: 0.35, far: 0.15, tint: [0.75, 0.78, 0.85] }, { tex: "gravel", uv: 0.4, far: 0.2 }, { tex: "snow", uv: 0.6, far: 0.2 }]
+        ? [{ tex: "snow", uv: 0.3, far: 0.12 }, { tex: "asphalt", uv: 0.35, far: 0.15, tint: [0.75, 0.78, 0.85] }, { tex: "gravel", uv: 0.4, far: 0.2 }, { tex: o.ijs ? "ice" : "snow", uv: o.ijs ? 0.18 : 0.6, far: o.ijs ? 0.07 : 0.2 }]
         : [{ tex: "grass", uv: 0.35, far: 0.13, tint: [0.9, 1.0, 0.7] }, { tex: "asphalt", uv: 0.35, far: 0.15 }, { tex: "gravel", uv: 0.5, far: 0.2 }, { tex: "dirt", uv: 0.35, far: 0.15 }],
       sv: 0.2,
     });
     const pad = o.paden || [];
+    const lijn = (x, z, [x0, z0, x1, z1, r]) => {
+      const l = hypot(x1 - x0, z1 - z0) || 1;
+      const k = c7.clamp(((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / (l * l), 0, 1);
+      return sm(r + 0.3, r - 0.2, hypot(x - x0 - (x1 - x0) * k, z - z0 - (z1 - z0) * k));
+    };
     const w = (x, z, Q) => {
       const park = sm(22.5, 21.5, max(abs(x - 34), 0)) * sm(12.5, 11.8, abs(z + 48.5)) || 0;
       const oprit = sm(3.4, 2.8, abs(x - HEK.poort)) * sm(-76, -74, z) * sm(-34, -36, z);
       const weg = sm(4.4, 3.8, abs(z + 76));
       const stoep = sm(2.2, 1.8, abs(z + 70)) * (wit ? 0.6 : 1);
       Q[1] = min(1, max(park, oprit, weg));
+      for (const q of o.wegen || []) Q[1] = max(Q[1], lijn(x, z, q));
       let p = stoep;
-      for (const [x0, z0, x1, z1, r] of pad) {
-        const l = hypot(x1 - x0, z1 - z0) || 1;
-        const k = c7.clamp(((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / (l * l), 0, 1);
-        p = max(p, sm(r + 0.3, r - 0.2, hypot(x - x0 - (x1 - x0) * k, z - z0 - (z1 - z0) * k)));
-      }
-      Q[2] = p * (1 - Q[1]);
-      Q[3] = 0;
-      Q[0] = 1 - Q[1] - Q[2];
+      for (const q of pad) p = max(p, lijn(x, z, q));
+      Q[3] = o.ijs ? o.ijs(x, z) : 0;
+      Q[1] *= 1 - Q[3];
+      Q[2] = p * (1 - Q[1]) * (1 - Q[3]);
+      Q[0] = 1 - Q[1] - Q[2] - Q[3];
     };
     const wy = o.h || (() => 0);
-    c7.ground(S, { x0: -60, z0: -100, x1: 100, z1: 80, step: 1.25, block: 40, mat, w, h: (x, z) => -0.02 + wy(x, z) });
-    c7.ground(S, { x0: -900, z0: -900, x1: 900, z1: 900, step: 30, block: 30, mat, w: (x, z, Q) => ((Q[0] = 1), (Q[1] = Q[2] = Q[3] = 0)), h: (x, z) => (x > -59 && x < 99 && z > -99 && z < 79 ? -6 : -0.12) });
+    const V = o.veld || { x0: -60, z0: -100, x1: 100, z1: 80 };
+    c7.ground(S, { ...V, step: 1.25, block: 40, mat, w, h: (x, z) => -0.02 + wy(x, z) });
+    c7.ground(S, { x0: -900, z0: -900, x1: 900, z1: 900, step: 30, block: 30, mat, w: (x, z, Q) => ((Q[0] = 1), (Q[1] = Q[2] = Q[3] = 0)), h: (x, z) => (x > V.x0 + 1 && x < V.x1 - 1 && z > V.z0 + 1 && z < V.z1 - 1 ? -6 : -0.12) });
     // fence
     if (o.hek !== false) {
       const it = [];
@@ -152,7 +156,7 @@
     // houses across the road
     if (o.straat !== false && c7.pack("z_stad")) {
       const per = {};
-      for (const [n, x, k] of [["rij1", -44, 0], ["rij2", -4, 0], ["rij3", 36, 0], ["rij1", 76, 0]]) (per[n] ||= []).push(c7.mtx(x, 0, -92, k, 1));
+      for (const [n, x, k] of o.rijen || [["rij1", -44, 0], ["rij2", -4, 0], ["rij3", 36, 0], ["rij1", 76, 0]]) (per[n] ||= []).push(c7.mtx(x, 0, -92, k, 1));
       for (const n in per) S.scene.add(c7.instances(c7.model("z_stad", n), per[n]));
       const lt = [];
       for (let x = -48; x < 100; x += 22) lt.push(c7.mtx(x, 0, -71.2, 0, 1));
