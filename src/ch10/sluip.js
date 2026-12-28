@@ -122,11 +122,11 @@
         const s = sin(this.bob);
         const up = max(0, cos(this.bob));
         const b = min(1, this.v / 1.2);
-        this.st.position.set(0.27, -e + 0.06 * up * b - this.hk * 1.2, -0.36 - 0.10 * s * b);
+        this.st.position.set(0.31, -e + 0.27 + 0.06 * up * b - this.hk * 1.2, -0.66 - 0.10 * s * b);
         this.st.rotation.set(-0.10 * s * b, 0, -0.05);
       } else {
         const j = min(1, this.v / 1.2);
-        this.st.position.set(0, -e + sin(this.S.t * 31) * 0.0022 * j - this.hk * 1.4, -0.36 + 0.012 * sin(this.bob) * j);
+        this.st.position.set(0, -e + 0.2 + sin(this.S.t * 31) * 0.0022 * j - this.hk * 1.4, -0.62 + 0.012 * sin(this.bob) * j);
         this.st.rotation.set(0, sin(this.bob) * 0.008 * j, sin(this.S.t * 23) * 0.003 * j);
       }
     }
