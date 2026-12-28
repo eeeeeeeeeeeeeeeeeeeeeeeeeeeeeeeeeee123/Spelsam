@@ -162,7 +162,7 @@ def taart():
         z += h
     # the number
     for s, x in (("7", -0.055), ("0", 0.055)):
-        p.append(text(s, 0.17, 0.022, m_("goudcijfer", "d8a020", 0.25, 0.8), (x, 0, z + 0.01), (P / 2, 0, 0), bold=True))
+        p.append(text(s, 0.17, 0.022, mat("goudcijfer", hexc("f0b820"), 0.35, 0.15, emit=(1.0, 0.62, 0.08, 0.35)), (x, 0, z + 0.01), (P / 2, 0, 0), bold=True))
     # seventy candles: 34 + 22 + 14
     K = []
     cols = ("c8302a", "2f62a8", "e0b020", "3a8a4a", "b050a0")
