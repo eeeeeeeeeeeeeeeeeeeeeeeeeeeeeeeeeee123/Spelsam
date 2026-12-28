@@ -572,7 +572,19 @@
       const q = (this.q ||= new Int32Array(nx * nz));
       let a = 0;
       let b = 0;
-      const s = this.idx(x, z);
+      let s = this.idx(x, z);
+      // the target stands inside something (a cupboard, a table): start from the nearest free spot
+      const dicht = (k) => k < 0 || k >= nx * nz || block[k];
+      if (block[s] && dicht(s - 1) && dicht(s + 1) && dicht(s - nx) && dicht(s + nx)) {
+        const i0 = s % nx;
+        const j0 = (s / nx) | 0;
+        let bd = 1e9;
+        for (let j = Math.max(0, j0 - 7); j <= Math.min(nz - 1, j0 + 7); j++)
+          for (let i = Math.max(0, i0 - 7); i <= Math.min(nx - 1, i0 + 7); i++) {
+            const e = (i - i0) ** 2 + (j - j0) ** 2;
+            if (!block[j * nx + i] && e < bd) (bd = e), (s = j * nx + i);
+          }
+      }
       d[s] = 0;
       q[b++] = s;
       while (a < b) {

@@ -250,7 +250,7 @@
       const z = (this.ziet = S.ended || S.film ? 0 : this.kan(f));
       const d = hypot(f.x - this.x, f.z - this.z);
       if (z > 0) {
-        this.a += z * dt * 0.85 * (S.streng ?? 1);
+        this.a += z * dt * 0.38 * (S.streng ?? 1);
         this.lx = f.x;
         this.lz = f.z;
         this.vast = 0.9;
@@ -373,6 +373,27 @@
     const f = S.me;
     // where you are hiding
     if (f.hk > 0.02 && (f.hid || f.uit)) schuil(ctx, (f.hid || f.uit).soort, f.hk, S);
+    // footsteps you hear round the corner
+    for (const w of S.wachters || []) {
+      if (!w.on || w.a > 0.03 || w.stil || S.film || S.ended) continue;
+      const d = hypot(w.x - f.x, w.z - f.z);
+      if ((w.ht = (w.ht || 0) - 1) < 0) (w.ht = 12), (w.dichtbij = d < 14 && (f.hid || f.crouch > 0.4 || !S.nav.clear(w.x, w.z, f.x, f.z)));
+      if (!w.dichtbij || d > 14) continue;
+      const q = c7.opBeeld(S, w.p.x, 0.9, w.p.z, Q);
+      const x = c7.clamp(q.x, 40, W - 40);
+      const y = c7.clamp(q.y, 90, Ht * 0.7);
+      ctx.globalAlpha = 0.25 + 0.7 * (1 - d / 14);
+      ctx.fillStyle = "#e8dcc0";
+      const k = w.p.vel > 0.15 ? sin(w.p.ph) : 0;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(x + s * 5, y - max(0, s * k) * 6, 3.2, 6, s * 0.12, 0, 6.29);
+        ctx.ellipse(x + s * 5, y + 9 - max(0, s * k) * 6, 2.4, 2.6, 0, 0, 6.29);
+        ctx.fill();
+      }
+      H.text(ctx, Math.round(d) + " m", x, y + 25, 10, "#e8dcc0", "center", 600);
+      ctx.globalAlpha = 1;
+    }
     // who is looking at you
     for (const w of S.wachters || []) {
       if (!w.on || (w.a < 0.03 && w.st !== "zoek") || w.stil) continue;

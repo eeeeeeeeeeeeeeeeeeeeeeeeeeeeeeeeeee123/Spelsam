@@ -28,7 +28,7 @@
       S.sat = 0.95;
       c7.avondrood(S, { nacht: true, licht: 1.7, bounds: [-1, -70, 62, 12], cols: [18, -60, 27, -54, 1.2, 41, -60, 52, -54, 1.2, 44, -44, 50, -38, 1.2, 28, -34.4, 28.8, -33.8, 3] });
       c7.terrein(S, {});
-      c7.deuren(S, ["d12", "d14", "d16", "d11", "zaal1", "zaal2", "gang", "dienst", "personeel", "linnen", "post", "kantoor", "behandel", "hal", "keuken", "was"], ["d13", "d15", "d17", "bad", "berging", "wacht", "laad", "tuin", "laaduit", "uit"]);
+      c7.deuren(S, ["d12", "d14", "d16", "d11", "zaal1", "zaal2", "gang", "dienst", "personeel", "linnen", "post", "kantoor", "behandel", "hal", "keuken", "was", "berging"], ["d13", "d15", "d17", "bad", "wacht", "laad", "tuin", "laaduit", "uit"]);
       S.nav.boxes.push({ x0: 28.6, x1: 34.0, z0: -36.3, z1: -36.2, h: 0.1, on: false });
       S.nav.fill();
 
@@ -39,7 +39,7 @@
         { x: 32.8, z: -32.9, r: 1.5, diep: 1, label: "TOETS DE CODE IN", on: () => S.fase === 3 && !S.pad, do: () => ((S.pad = { in: "", k: 4 }), 0) },
       ];
       const K = c7.KASTEN;
-      c7.schuilplekken(S, [K.k12, K.k14, K.k16, K.k11, K.linnen, K.gord1, K.gord2, K.tafel, K.lok, K.postk, K.bureau, K.behand, K.was, K.hal]);
+      c7.schuilplekken(S, [K.k12, K.k14, K.k16, K.k11, K.linnen, K.gord1, K.gord2, K.tafel, K.lok, K.berg, K.postk, K.bureau, K.behand, K.was, K.hal]);
 
       S.me = new c7.Opa(S, { x: 2.3, z: 4.4, yaw: 2.6, waas: 0.75, speed: 2.05, eye: 1.52, tired: 0.12 });
       S.hk = new c7.Friend(S, "henk", { x: 7.0, z: 4.6, dist: 1.5, max: 2.4 });
@@ -84,8 +84,9 @@
       f.hp = 100;
       S.waas = S.bril ? 0 : 0.75;
       for (const n of ["uit"]) S.deur[n].set(0);
-      S.ria.reset(first ? 0 : 6);
-      S.karim.reset(first ? 4 : 5);
+      const vr = S.fase >= 3 ? 4 : first ? 0 : 5 + ((R() * 4) | 0);
+      S.ria.reset(vr);
+      S.karim.reset(first ? 4 : 4 + ((R() * 3) | 0));
       S.slaap.reset();
       S.slaap.p.yaw = PI / 2;
       S.hk.x = S.fase >= 3 ? 29.6 : 7.0;
@@ -184,17 +185,17 @@
       S.auto_ = 0;
       const f = S.me;
       c7.opgepakt(S, {
-        L, x: 32.7, z: -62.4, t0: 5.2,
+        L, x: 32.8, z: -56.0, t0: 5.2,
         zin: [["“Goedenavond, heren.”", 2.4], ["“Twee pyjama’s op een parkeerplaats, om kwart voor drie ’s nachts.”", 3.4], ["“Kom. Je vat nog kou. Terug naar je kamer.”", 3.0], ["“We waren er bijna…”", 2.0, "HENK", "#a8d8ff"]],
         extra: (dt, t) => {
           // first the car comes in, then she steps out
           const k = c7.smooth(0, 4.2, t);
-          const z = c7.lerp(-96, -64.4, 1 - (1 - k) ** 2);
+          const z = c7.lerp(-96, -57.6, 1 - (1 - k) ** 2);
           this.rijdt(S, 31.35 - 0.6 * k, z);
           S.dir.root.visible = t > 4.6;
           if (t < 4.6) {
-            S.dir.x = 32.7;
-            S.dir.z = -62.4;
+            S.dir.x = 32.8;
+            S.dir.z = -56.0;
             f.kijk(31, 1.0, z, dt, 4);
           }
           S.hk.follow(dt, { x: f.x - 1.1, z: f.z + 0.4 }, { dist: 0.3 });

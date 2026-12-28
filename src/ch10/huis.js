@@ -66,9 +66,9 @@
   c7.schuilplekken = (S, l) => {
     for (const h of l) {
       S.acts.push({
-        x: h.ax ?? h.x, z: h.az ?? h.z, r: h.r || 1.35, diep: 1.4, label: h.label || (h.soort === "kast" ? "IN DE KAST" : h.soort === "bed" ? "ERONDER" : "ACHTER HET GORDIJN"),
+        x: h.ax ?? h.x, z: h.az ?? h.z, px: h.x - sin(h.yaw) * 0.75, pz: h.z - cos(h.yaw) * 0.75, r: h.r || 1.35, diep: 1.4, label: h.label || (h.soort === "kast" ? "IN DE KAST" : h.soort === "bed" ? "ERONDER" : "ACHTER HET GORDIJN"),
         on: () => !S.film && !(h.uit?.()),
-        do: () => S.me.verstop({ y: h.soort === "bed" ? 0.42 : 1.42, wijd: h.soort === "bed" ? 1.0 : 0.7, ...h }),
+        do: () => S.me.verstop({ y: h.soort === "bed" ? 0.42 : 1.42, wijd: h.soort === "bed" ? 1.0 : 0.7, ...h, ...(h.soort === "kast" ? { x: h.x - sin(h.yaw) * 0.42, z: h.z - cos(h.yaw) * 0.42 } : {}) }),
       });
     }
   };
@@ -84,6 +84,7 @@
     gord2: { x: 18.9, z: 11.15, yaw: 0, soort: "gordijn", wijd: 1.0 },
     tafel: { x: 15.2, z: 5.0, yaw: 0, soort: "bed", label: "ONDER DE TAFEL", r: 1.7, wijd: 3 },
     lok: { x: 25.5, z: -2.4, yaw: PI / 2, soort: "kast" },
+    berg: { x: 27.0, z: -3.6, yaw: -PI * 0.75, soort: "gordijn", label: "ACHTER DE DOZEN IN HET HOK", r: 1.6, wijd: 0.9 },
     postk: { x: 35.75, z: -0.85, yaw: 0, soort: "kast" },
     bureau: { x: 35.6, z: -8.1, yaw: PI / 2, soort: "bed", label: "ONDER HET BUREAU", r: 1.6 },
     behand: { x: 37.2, z: -14.8, yaw: PI / 2, soort: "kast" },
