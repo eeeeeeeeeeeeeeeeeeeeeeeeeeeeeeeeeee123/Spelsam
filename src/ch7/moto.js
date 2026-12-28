@@ -23,8 +23,9 @@
       this.sus.add(this.body, this.bars, this.legs);
       this.barQ = this.bars.quaternion.clone();
       this.nd = [];
-      if (k === "bike")
+      if (k !== "cross")
         for (const n of ["needle_speed", "needle_rpm"]) {
+          if (!c7.pack(k).obj[n]) continue;
           const m = c7.model(k, n);
           this.sus.add(m);
           this.nd.push({ m, q: m.quaternion.clone() });
@@ -124,7 +125,7 @@
         const n = this.nd[i];
         if (n) n.m.quaternion.copy(n.q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ((220 - 260 * c7.clamp(val / max, 0, 1.02)) * Math.PI) / 180));
       };
-      set(0, kmh, 240);
+      set(0, kmh, this.o.dial || 240);
       set(1, this.rpm + (v > 1 ? Math.sin(this.t * 50) * 0.04 : 0), 12);
     }
   };

@@ -13,7 +13,7 @@ const { MeshoptEncoder, MeshoptDecoder } = await import(req.resolve("meshoptimiz
 const OUT = process.env.C7_OUT || "/home/user/blend/out";
 const DST = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../assets");
 const PY = process.env.BPY || "/home/user/blend/v3.13/bin/python";
-const dir = (n) => path.join(DST, /^(tex_|sky_)?z_/.test(n) ? "ch8" : "ch7");
+const dir = (n) => path.join(DST, /^(tex_|sky_)?z_/.test(n) ? "ch8" : /^(tex_|sky_)?r_/.test(n) ? "ch9" : "ch7");
 
 function webp(src, q, size) {
   const t = `/tmp/c7_${process.pid}_${Math.random().toString(36).slice(2)}.webp`;

@@ -27,7 +27,7 @@
     return scripts[url];
   }
   // an asset pack: the script tag is not kept, so a dropped pack can simply be loaded again
-  const where = (name) => `assets/${/^(tex_|sky_)?z_/.test(name) ? "ch8" : "ch7"}/${name}.js`;
+  const where = (name) => `assets/${/^(tex_|sky_)?z_/.test(name) ? "ch8" : /^(tex_|sky_)?r_/.test(name) ? "ch9" : "ch7"}/${name}.js`;
   async function asset(name) {
     const url = where(name);
     await script(url);
@@ -546,6 +546,7 @@ void ground(){
       if (!o.isMesh) return;
       const local = inv.clone().multiply(o.matrixWorld);
       const im = new T.InstancedMesh(o.geometry, o.material, mats.length);
+      im.name = o.name;
       const x = _m();
       mats.forEach((m, i) => {
         im.setMatrixAt(i, x.multiplyMatrices(m, local));
@@ -1117,7 +1118,7 @@ void ground(){
     function clean() {
       const u = post.u;
       Object.entries({ sat: L.S?.sat ?? 1.12, contrast: 1.08, vig: 0.35, rush: 0, water: 0, drops: 0, tunnel: 0, dizzy: 0, fade: 0, bloom: 0.12, expo: L.S?.expo ?? 1 }).forEach(([k, v]) => (u[k].value = v));
-      u.tint.value.set(1, 1, 1);
+      u.tint.value.set(...(L.S?.tint || [1, 1, 1]));
       u.flash.value.w = 0;
       c7.U.wet.value = 0;
     }
@@ -1131,6 +1132,7 @@ void ground(){
       clean();
       d.build(S);
       if (S.sat) post.u.sat.value = S.sat;
+      if (S.tint) post.u.tint.value.set(...S.tint);
       S.shake = 0;
     }
     function show(ctx, t, dt) {

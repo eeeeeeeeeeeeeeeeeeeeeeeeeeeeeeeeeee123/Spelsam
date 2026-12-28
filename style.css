@@ -458,3 +458,10 @@ body.wide .overlay p {
   max-width: 620px;
   text-shadow: 0 1px 3px #000;
 }
+
+#introMap {
+  width: min(560px, 94%);
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+}

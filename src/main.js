@@ -102,6 +102,16 @@
         text: "Tien jaar zombies overleefd, van de griepprik tot het geneesmiddel. De hele stad is weer mens, Henk heeft twee stukken taart op en jij bent de held van Huize Avondrood. En die rollator? Die mag nu op marktplaats.",
       },
     },
+    {
+      name: "Hoofdstuk 9: Wereldreis met Henk (71–80 jaar)",
+      short: "H9",
+      levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G["c9level" + n]).filter(Boolean),
+      win: {
+        title: "Gefeliciteerd, 80 jaar! 🎂",
+        emoji: "🌍",
+        text: "Tien landen, tien rampen, en Henk heeft overal over het eten geklaagd. Je paspoort is vol en je stad is droog. De volgende vakantie wordt gewoon een huisje op de Veluwe.",
+      },
+    },
   ];
 
   const canvas = document.getElementById("gameCanvas");
@@ -210,6 +220,7 @@
     $("introDone").textContent = `Level ${levelIndex} gehaald!`;
     $("introTitle").textContent = level().title;
     $("introText").innerHTML = level().intro;
+    G.c9map?.(CHAPTERS[chapter].short === "H9" ? levelIndex : -1);
     showScreen("intro");
   }
 
@@ -545,6 +556,7 @@
   onButton("chapter6Btn", () => startChapter(5));
   onButton("chapter7Btn", () => startChapter(6));
   onButton("chapter8Btn", () => startChapter(7));
+  onButton("chapter9Btn", () => startChapter(8));
   onButton("appearanceBtn", showCreator);
   onButton("creatorDoneBtn", () => {
     G.setAppearance(draft);
