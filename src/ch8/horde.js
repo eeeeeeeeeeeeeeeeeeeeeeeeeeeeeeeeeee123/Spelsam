@@ -28,7 +28,7 @@
     const T = c7.T;
     S.cast ||= {};
     if (S.cast[name]) return S.cast[name];
-    const p = c7.pack("z_" + name);
+    const p = c7.pack("z_" + name) || c7.pack("b_" + name); // b_: chapter 10
     if (!p) throw new Error("Persoon ontbreekt: " + name);
     const src = p.obj[name];
     const g = src.geometry;

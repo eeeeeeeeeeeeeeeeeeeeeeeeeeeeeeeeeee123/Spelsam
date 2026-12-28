@@ -113,6 +113,16 @@
         text: "Tien landen, tien rampen, en Henk heeft overal over het eten geklaagd. Je paspoort is vol en je stad is droog. Thuis vergeet je wel steeds vaker het gas uit te zetten. Je familie maakt zich zorgen… en Huize Avondrood heeft weer een kamer vrij.",
       },
     },
+    {
+      name: "Hoofdstuk 9: Ontsnapping uit Huize Avondrood (81–90 jaar)",
+      short: "H9",
+      levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => G["c10level" + n]).filter(Boolean),
+      win: {
+        title: "Gefeliciteerd, 90 jaar! 🎂",
+        emoji: "🌅",
+        text: "Negen keer ontsnapt, negen keer thuisgebracht. Je zocht steeds de weg naar huis, en het bleek dat degene die je ophaalde al die tijd je thuis was. Op naar de honderd!",
+      },
+    },
   ];
 
   const canvas = document.getElementById("gameCanvas");
@@ -558,6 +568,7 @@
   onButton("chapter7Btn", () => startChapter(6));
   onButton("chapter8Btn", () => startChapter(7));
   onButton("chapter9Btn", () => startChapter(8));
+  onButton("chapter10Btn", () => startChapter(9));
   onButton("appearanceBtn", showCreator);
   onButton("creatorDoneBtn", () => {
     G.setAppearance(draft);

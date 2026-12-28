@@ -27,7 +27,7 @@
     return scripts[url];
   }
   // an asset pack: the script tag is not kept, so a dropped pack can simply be loaded again
-  const where = (name) => `assets/${/^(tex_|sky_)?z_/.test(name) ? "ch8" : /^(tex_|sky_)?r_/.test(name) ? "ch9" : "ch7"}/${name}.js`;
+  const where = (name) => `assets/${/^(tex_|sky_)?b_/.test(name) ? "ch10" : /^(tex_|sky_)?z_/.test(name) ? "ch8" : /^(tex_|sky_)?r_/.test(name) ? "ch9" : "ch7"}/${name}.js`;
   async function asset(name) {
     const url = where(name);
     await script(url);
@@ -108,10 +108,11 @@
       flash: { value: new T.Vector4(1, 1, 1, 0) },
       tunnel: { value: 0 }, // tunnel vision, 0..1
       dizzy: { value: 0 },
+      waas: { value: 0 }, // old eyes: how unsharp everything is, 0..1
       fade: { value: 0 },
     });
     post.final = mk(
-      `uniform sampler2D t, bl; uniform vec2 res; uniform float time, expo, bloom, sat, contrast, vig, rush, water, drops, tunnel, dizzy, fade; uniform vec3 tint; uniform vec4 flash;
+      `uniform sampler2D t, bl; uniform vec2 res; uniform float time, expo, bloom, sat, contrast, vig, rush, water, drops, tunnel, dizzy, waas, fade; uniform vec3 tint; uniform vec4 flash;
        float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
        // AgX style curve: keeps colours natural when they get bright
        vec3 agx(vec3 c){
@@ -133,6 +134,7 @@
          if (dizzy > 0.0) uv += dizzy * 0.012 * vec2(sin(time * 1.1 + uv.y * 4.0), cos(time * 0.9 + uv.x * 4.0));
          if (drops > 0.0) uv += dropLayer(v * vec2(res.x / res.y, 1.0), 5.0, 0.13) * 0.07 + dropLayer(v * vec2(res.x / res.y, 1.0) + 3.7, 10.0, 0.07) * 0.035;
          vec3 col = texture2D(t, uv).rgb;
+         if (waas > 0.0) { float w = 1.0; vec2 a = vec2(res.y / res.x, 1.0) * waas * (0.0095 + 0.026 * r2); for (int i = 1; i <= 14; i++) { float f = float(i); float g = f * 2.39996; col += min(texture2D(t, uv + a * sqrt(f / 14.0) * vec2(cos(g), sin(g))).rgb, vec3(6.0)); w += 1.0; } col /= w; }
          float bm = rush * smoothstep(0.05, 0.42, r2) + dizzy * 0.35;
          if (bm > 0.01) { float j = h2(gl_FragCoord.xy + time) - 0.5; float w = 1.0; for (int i = 1; i <= 6; i++) { float k = (float(i) + j) / 6.0; col += texture2D(t, uv - c * bm * 0.11 * k).rgb; w += 1.0; } col /= w; }
          col += texture2D(bl, uv).rgb * bloom;
@@ -1139,7 +1141,7 @@ void ground(){
     }
     function clean() {
       const u = post.u;
-      Object.entries({ sat: L.S?.sat ?? 1.12, contrast: 1.08, vig: 0.35, rush: 0, water: 0, drops: 0, tunnel: 0, dizzy: 0, fade: 0, bloom: 0.12, expo: L.S?.expo ?? 1 }).forEach(([k, v]) => (u[k].value = v));
+      Object.entries({ sat: L.S?.sat ?? 1.12, contrast: 1.08, vig: 0.35, rush: 0, water: 0, drops: 0, tunnel: 0, dizzy: 0, waas: 0, fade: 0, bloom: 0.12, expo: L.S?.expo ?? 1 }).forEach(([k, v]) => (u[k].value = v));
       u.tint.value.set(...(L.S?.tint || [1, 1, 1]));
       u.flash.value.w = 0;
       c7.U.wet.value = 0;

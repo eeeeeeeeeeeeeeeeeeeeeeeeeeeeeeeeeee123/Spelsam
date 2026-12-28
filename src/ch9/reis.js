@@ -14,7 +14,7 @@
       this.kind = {};
       this.g = new T.Group();
       for (const n of names) {
-        const pack = ["r_mens_a", "r_mens_b", "r_mens_c", "r_mens_d", "r_mens_e", "r_mens_f"].find((p) => c7.pack(p)?.obj[n]);
+        const pack = ["r_mens_a", "r_mens_b", "r_mens_c", "r_mens_d", "r_mens_e", "r_mens_f", "b_mens_g"].find((p) => c7.pack(p)?.obj[n]);
         const src = c7.pack(pack).obj[n];
         src.updateMatrixWorld(true);
         const parts = [];
