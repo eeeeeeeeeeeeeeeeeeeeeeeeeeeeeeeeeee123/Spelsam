@@ -297,7 +297,7 @@
       S.busy -= dt;
       const N = S.clock / NIGHT;
       // the fire and the cold
-      S.fire = Math.max(0, S.fire - dt / 46);
+      S.fire = Math.max(0, S.fire - dt / 58);
       const inn = inside(f);
       S.warm = c7.clamp(S.warm + (inn ? (S.fire > 0.04 ? 0.07 : -0.035) : -0.018) * dt, 0, 1);
       if (S.warm <= 0) {
@@ -317,10 +317,10 @@
       f.z = c7.clamp(f.z, -19.5, 14.8);
       // more and more of them
       S.next -= dt;
-      const max = 3 + Math.floor(N * 5);
+      const max = 3 + Math.floor(N * 4);
       if (S.next <= 0 && !S.dawn && Z.all.length < max) {
         this.spawn(S);
-        S.next = c7.lerp(8.5, 5, N) * (0.7 + R() * 0.6);
+        S.next = c7.lerp(9.5, 6.2, N) * (0.7 + R() * 0.6);
       }
       for (const q of Z.all) if (!q.ai && q.state !== "op" && !inside(q) && inside(f) && S.door.want < 0.5) this.give(S, q);
       Z.update(dt, f);

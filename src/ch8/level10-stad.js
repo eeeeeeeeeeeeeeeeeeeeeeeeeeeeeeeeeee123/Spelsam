@@ -41,6 +41,56 @@
   // where the candles stand on the cake (from Blender)
   const KAARS = [[-0.1985,0.225,-0.251],[-0.2413,0.225,-0.2102],[-0.2758,0.225,-0.1623],[-0.3009,0.225,-0.1089],[-0.3158,0.225,-0.0517],[-0.3199,0.225,0.0072],[-0.3132,0.225,0.0658],[-0.2957,0.225,0.1223],[-0.2682,0.225,0.1745],[-0.2316,0.225,0.2208],[-0.1871,0.225,0.2596],[-0.1362,0.225,0.2896],[-0.0807,0.225,0.3097],[-0.0224,0.225,0.3192],[0.0367,0.225,0.3179],[0.0944,0.225,0.3057],[0.149,0.225,0.2832],[0.1985,0.225,0.251],[0.2413,0.225,0.2102],[0.2758,0.225,0.1623],[0.3009,0.225,0.1089],[0.3158,0.225,0.0517],[0.3199,0.225,-0.0072],[0.3132,0.225,-0.0658],[0.2957,0.225,-0.1223],[0.2682,0.225,-0.1745],[0.2316,0.225,-0.2208],[0.1871,0.225,-0.2596],[0.1362,0.225,-0.2896],[0.0807,0.225,-0.3097],[0.0224,0.225,-0.3192],[-0.0367,0.225,-0.3179],[-0.0944,0.225,-0.3057],[-0.149,0.225,-0.2832],[-0.0174,0.345,-0.2344],[-0.0827,0.345,-0.22],[-0.1414,0.345,-0.1877],[-0.1885,0.345,-0.1403],[-0.2204,0.345,-0.0815],[-0.2344,0.345,-0.0161],[-0.2295,0.345,0.0506],[-0.2059,0.345,0.1132],[-0.1657,0.345,0.1666],[-0.112,0.345,0.2066],[-0.0493,0.345,0.2298],[0.0174,0.345,0.2344],[0.0827,0.345,0.22],[0.1414,0.345,0.1877],[0.1885,0.345,0.1403],[0.2204,0.345,0.0815],[0.2344,0.345,0.0161],[0.2295,0.345,-0.0506],[0.2059,0.345,-0.1132],[0.1657,0.345,-0.1666],[0.112,0.345,-0.2066],[0.0493,0.345,-0.2298],[0.0746,0.455,-0.1301],[0.0108,0.455,-0.1496],[-0.0552,0.455,-0.1395],[-0.1102,0.455,-0.1017],[-0.1435,0.455,-0.0438],[-0.1483,0.455,0.0228],[-0.1237,0.455,0.0848],[-0.0746,0.455,0.1301],[-0.0108,0.455,0.1496],[0.0552,0.455,0.1395],[0.1102,0.455,0.1017],[0.1435,0.455,0.0438],[0.1483,0.455,-0.0228],[0.1237,0.455,-0.0848]];
 
+  // doors, frames, gutters: everything without a picture on it becomes one mesh (and one for the glass)
+  function bundle(S, root) {
+    const T = c7.T;
+    root.updateMatrixWorld(true);
+    const inv = root.matrixWorld.clone().invert();
+    const out = new T.Group();
+    const G2 = [[], []];
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material;
+      if (m.map || m.transparent) {
+        const q = new T.Mesh(o.geometry, m);
+        inv.clone().multiply(o.matrixWorld).decompose(q.position, q.quaternion, q.scale);
+        out.add(q);
+      } else G2[m.roughness < 0.3 ? 1 : 0].push(o);
+    });
+    G2.forEach((l, k) => {
+      if (!l.length) return;
+      const P = [];
+      const N2 = [];
+      const C = [];
+      const I = [];
+      const v = new T.Vector3();
+      const nm = new T.Matrix3();
+      for (const o of l) {
+        const w = inv.clone().multiply(o.matrixWorld);
+        nm.getNormalMatrix(w);
+        const { position: p, normal: n, color: c } = o.geometry.attributes;
+        const b = P.length / 3;
+        const { r, g, b: bl } = o.material.color;
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(w);
+          P.push(v.x, v.y, v.z);
+          v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize();
+          N2.push(v.x, v.y, v.z);
+          C.push(r * (c ? c.getX(i) : 1), g * (c ? c.getY(i) : 1), bl * (c ? c.getZ(i) : 1));
+        }
+        const ix = o.geometry.index;
+        for (let i = 0; i < (ix ? ix.count : p.count); i++) I.push(b + (ix ? ix.getX(i) : i));
+      }
+      const g = S.track(new T.BufferGeometry());
+      g.setAttribute("position", new T.Float32BufferAttribute(P, 3));
+      g.setAttribute("normal", new T.Float32BufferAttribute(N2, 3));
+      g.setAttribute("color", new T.Float32BufferAttribute(C, 3));
+      g.setIndex(I);
+      out.add(new T.Mesh(g, S.track(new T.MeshStandardMaterial({ vertexColors: true, roughness: k ? 0.12 : 0.6, metalness: k ? 0.2 : 0 }))));
+    });
+    return out;
+  }
+
   // the ground, painted once: streets, gardens, squares, grass
   function plan(S) {
     const P = 4096;
@@ -213,17 +263,16 @@
       const cols = [[0.30, 0.27, 0.09], [0.16, 0.22, 0.06], [0.10, 0.16, 0.045], [0.24, 0.19, 0.09], [0.42, 0.10, 0.12], [0.45, 0.36, 0.06]];
       const fm = cols.map((q) => S.track(new T.MeshStandardMaterial({ color: new T.Color(...q), roughness: 1 })));
       const fg = S.track(new T.PlaneGeometry(1, 1).rotateX(-PI / 2));
+      const fl = cols.map(() => []);
       for (let i = -9; i < 9; i++)
         for (let j = -9; j < 9; j++) {
           const x = (i + 0.5) * 190;
           const z = (j + 0.5) * 190;
           if (abs(x) < HALF + 60 && abs(z) < HALF + 60) continue;
           if (abs(x - 280) < 110) continue;
-          const m = new T.Mesh(fg, fm[(rnd() * fm.length) | 0]);
-          m.scale.set(168 + rnd() * 14, 1, 168 + rnd() * 14);
-          m.position.set(x, -2.2, z);
-          S.scene.add(m);
+          fl[(rnd() * fm.length) | 0].push(c7.mtx(x, -2.2, z, 0, new T.Vector3(168 + rnd() * 14, 1, 168 + rnd() * 14)));
         }
+      fl.forEach((l, i) => l.length && S.scene.add(c7.instances(new T.Mesh(fg, fm[i]), l, { cast: false, receive: false })));
 
       // ------------------------------------------------ buildings
       const B = {};
@@ -325,13 +374,12 @@
       const own = (m, cast = true) => m.traverse((o) => o.isMesh && ((o.castShadow = cast), (o.receiveShadow = true)));
       const lod = [];
       for (const n of Object.keys(B)) {
-        const m = c7.model("z_stad", n);
-        own(m);
-        const s = c7.scatter({ near: m, items: B[n], cell: 200, lod: 900, max: 1100, cast: true });
+        const m = bundle(S, c7.model("z_stad", n));
+        const s = c7.scatter({ near: m, items: B[n], cell: 320, lod: 1100, max: 1400, cast: true });
         S.scene.add(s);
         lod.push(s);
       }
-      const cm = c7.model("z_stad", "autolaag");
+      const cm = c7.model("z_stad", "autolaag"); // the paint keeps its own material, for the colours
       own(cm);
       const paint = [[0.5, 0.5, 0.52], [0.02, 0.02, 0.024], [0.35, 0.03, 0.02], [0.03, 0.08, 0.25], [0.6, 0.6, 0.58], [0.10, 0.12, 0.13], [0.05, 0.16, 0.09], [0.55, 0.32, 0.05]];
       const cells = new Map();
@@ -340,8 +388,8 @@
         (cells.get(q) || cells.set(q, []).get(q)).push(m);
       }
       for (const l of cells.values()) S.scene.add(c7.instances(cm, l, { colors: l.map(() => new T.Color(...pick(paint))), cast: false }));
-      lod.push(c7.scatter({ near: c7.model("z_stad", "lantaarn"), items: lamps, cell: 120, lod: 260, max: 260, cast: false }));
-      lod.push(c7.scatter({ near: c7.model("flora", "loof2"), far: c7.model("flora", "loof_ver"), items: trees, cell: 120, lod: 210, max: 1300, cast: true }));
+      lod.push(c7.scatter({ near: bundle(S, c7.model("z_stad", "lantaarn")), items: lamps, cell: 160, lod: 240, max: 240, cast: false }));
+      lod.push(c7.scatter({ near: c7.model("flora", "loof2"), far: c7.model("flora", "loof_ver"), items: trees, cell: 160, lod: 190, max: 1300, cast: true }));
       for (const q of lod.slice(-2)) S.scene.add(q);
       // woods in the distance
       const wood = [];

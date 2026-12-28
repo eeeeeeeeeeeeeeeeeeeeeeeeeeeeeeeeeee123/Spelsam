@@ -1006,12 +1006,22 @@ void ground(){
   // d: { title, intro, needs: {tex:[], packs:[], sky}, build(S), begin(S), update(dt,S,t), draw(ctx,S,t), status(S), idle(t,S), fov, ... }
   let current = null; // the level whose world is on the graphics card
   let wanted = null; // the level that is on the screen now
+  // gives back what a piece of world holds on the graphics card; anything used again is simply sent again
+  function scrub(root) {
+    root?.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      if (o.isSkinnedMesh) o.skeleton?.dispose();
+      if (o.isLight) o.shadow?.dispose?.();
+      if (o.material)
+        for (const m of [].concat(o.material)) {
+          for (const k in m) if (m[k]?.isTexture && !m[k].isRenderTargetTexture) m[k].dispose();
+          m.dispose();
+        }
+    });
+  }
   function free(S) {
     if (!S) return;
-    S.scene.traverse((o) => {
-      if (o.isInstancedMesh) o.dispose();
-      if (o.material) for (const m of [].concat(o.material)) m.dispose();
-    });
+    scrub(S.scene);
     S.own.forEach((x) => (typeof x === "function" ? x() : x.dispose()));
     S.env?.dispose();
     S.sun?.shadow.dispose?.();
@@ -1055,6 +1065,7 @@ void ground(){
   function drop(k) {
     const m = models[k];
     m.scene?.traverse((o) => o.geometry?.dispose());
+    scrub(m.scene);
     Object.values(m.img).forEach((t) => t.dispose());
     delete models[k];
   }
