@@ -1203,7 +1203,7 @@ void ground(){
       cam.quaternion.copy(old);
     }
     function loading(ctx, t, low) {
-      const y = low ? G.H - 40 : G.H / 2;
+      const y = G.H / 2;
       ctx.fillStyle = "#0a0b0d";
       ctx.fillRect(0, 0, G.W, G.H);
       if (state === "error") {
@@ -1211,7 +1211,14 @@ void ground(){
         H.text(ctx, error, G.W / 2, G.H / 2 + 10, 12, "#ddd", "center", 500);
         return;
       }
-      H.text(ctx, "3D-wereld laden…", G.W / 2, y - 6, low ? 14 : 20, "#e8e4dc");
+      if (low) {
+        // under a menu: small in the corner, so it never runs through the buttons
+        H.text(ctx, "3D-wereld laden…", 18, G.H - 18, 12, "#e8e4dc", "left");
+        ctx.fillStyle = "#c9a46a";
+        ctx.fillRect(0, G.H - 5, (G.W * done) / total, 5);
+        return;
+      }
+      H.text(ctx, "3D-wereld laden…", G.W / 2, y - 6, 20, "#e8e4dc");
       ctx.fillStyle = "rgba(255,255,255,0.15)";
       ctx.fillRect(G.W / 2 - 130, y + 6, 260, 6);
       ctx.fillStyle = "#c9a46a";
