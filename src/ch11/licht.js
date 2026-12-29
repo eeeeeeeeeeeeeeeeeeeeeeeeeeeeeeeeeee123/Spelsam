@@ -220,7 +220,7 @@
       gl.g.fillRect(0, 0, 128, 128);
       S.zon = new T.Sprite(S.track(new T.SpriteMaterial({ map: gl.t, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, color: new T.Color(1.6, 1.45, 1.2) })));
       path.at(EIND + 130, 0, q);
-      S.zon.position.set(q.x, q.y + 16, q.z);
+      S.zon.position.set(q.x, q.y + 26, q.z);
       S.scene.add(S.zon);
       S.zacht = new T.PointLight(0xfff0d8, 0, 9, 1.4);
       path.at(EIND + 2.6, -0.6, q);
@@ -255,12 +255,12 @@
       const g = c7.lerp(0.05, 1, k ** 1.6);
       const C = S.scene.fog.color;
       C.copy(S.fog1).multiplyScalar(g * 1.0);
-      C.r += 0.006 + 0.16 * e;
-      C.g += 0.008 + 0.15 * e;
-      C.b += 0.014 + 0.13 * e;
+      C.r += 0.006 + 0.05 * e;
+      C.g += 0.008 + 0.05 * e;
+      C.b += 0.014 + 0.04 * e;
       S.scene.fog.density = c7.lerp(0.05, 0.0019, sm(8, 150, s)) + 0.0022 * e;
       const U = S.sky.material.uniforms;
-      U.gain.value = g * (1 + 0.5 * e);
+      U.gain.value = g * (1 + 0.12 * e);
       U.hz.value.set(C.r, C.g, C.b, S.hz1.w);
       S.sun.intensity = 2.6 * k * k * (1 + 0.25 * e);
       S.scene.environmentIntensity = S.env1 * c7.lerp(0.09, 1, k ** 1.4) * (1 + 0.3 * e);
@@ -269,11 +269,12 @@
       kl(0, 1.32 + 0.2 * e, 1.18 + 0.26 * e, 1.02 + 0.3 * e);
       kl(1, 0.96 + 0.3 * e, 0.88 + 0.3 * e, 0.84 + 0.3 * e);
       kl(2, 0.60 + 0.4 * e, 0.60 + 0.38 * e, 0.68 + 0.3 * e);
-      S.zon.material.opacity = sm(60, 420, s) * (0.55 + 0.45 * e);
+      S.zon.material.opacity = sm(60, 420, s) * (0.55 - 0.2 * e);
       S.zon.scale.setScalar(70 + 90 * e);
       S.lamp.intensity = 26 * (1 - sm(60, 220, s));
-      S.zacht.intensity = 0.5 * e;
-      c7.post.u.bloom.value = 0.12 + 0.12 * k + 0.16 * e;
+      S.zacht.intensity = 0.25 * e;
+      const w = S.weg ? sm(0, 0.6, S.weg) : 0; // the glow only takes over when she has said “kom”
+      c7.post.u.bloom.value = 0.12 + 0.06 * k * (1 - e) - 0.05 * e + 0.4 * w;
     },
     woorden(S) {
       const s = S.r.s;
