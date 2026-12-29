@@ -1106,7 +1106,7 @@ void ground(){
   function ahead(def) {
     if (!def || location.protocol === "file:") return;
     const n = def.needs || {};
-    for (const f of [...(n.tex || []).map((x) => "tex_" + x), ...(n.packs || []), "sky_" + n.sky]) {
+    for (const f of [...(n.tex || []).map((x) => "tex_" + x), ...(n.packs || []), "sky_" + n.sky, ...(n.skies || []).map((x) => "sky_" + x)]) {
       if (models[f] || textures[f.slice(4)]) continue;
       const l = document.createElement("link");
       l.rel = "prefetch";

@@ -481,7 +481,7 @@
           if (S.babyK) {
             S.baby.visible = true;
             const s = sin(D.yaw), c = cos(D.yaw);
-            S.baby.position.set(D.x - s * 0.28, 1.235 + 0.006 * sin(t * 1.8), D.z - c * 0.28);
+            S.baby.position.set(D.x - s * 0.335, 1.325 + 0.006 * sin(t * 1.8), D.z - c * 0.335);
             S.baby.rotation.set(0.75, D.yaw + PI, 0.12, "YXZ");
             S.baby.scale.setScalar(0.56);
           }

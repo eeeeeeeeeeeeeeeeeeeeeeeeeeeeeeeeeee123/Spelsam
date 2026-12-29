@@ -422,8 +422,9 @@ button.link {
 
 .menu .chapters button {
   margin-top: 0;
-  padding: 8px 6px;
-  font-size: 0.86rem;
+  padding: 9px 4px;
+  font-size: 0.78rem;
+  letter-spacing: 0;
 }
 
 .menu .chapters button.full {

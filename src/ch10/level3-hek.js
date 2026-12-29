@@ -41,7 +41,7 @@
       cols.push(X0, HZ - 0.15, X1, HZ + 0.15, 2.1, X0 - 0.15, 0, X0 + 0.15, HZ, 2.1, X1 - 0.15, 0, X1 + 0.15, HZ, 2.1);
       cols.push(X0, 7.0, -0.2, 7.3, 2.1, 30.2, 7.0, X1, 7.3, 2.1); // the terrace wall beside the house
       cols.push(SX - 1.6, SZ + 1.1, SX + 1.6, SZ + 1.25, 2.2, SX - 1.65, SZ - 1.2, SX - 1.5, SZ + 1.2, 2.2, SX + 1.5, SZ - 1.2, SX + 1.65, SZ + 1.2, 2.2, SX - 1.6, SZ - 1.28, SX + 0.05, SZ - 1.12, 2.2, SX + 1.15, SZ - 1.28, SX + 1.6, SZ - 1.12, 2.2);
-      cols.push(8.0, 27.0, 8.9, 28.2, 0.5, -4.2, 20.2, -1.0, 23.4, 0.3);
+      cols.push(8.0, 27.0, 8.9, 28.2, 0.5, -4.0, 29.9, -1.2, 32.7, 0.3);
       c7.avondrood(S, { nacht: true, licht: 1.7, maan: 0.12, bounds: [-31, -6, 63, 60], cols });
       c7.terrein(S, {
         straat: false,
@@ -54,7 +54,7 @@
       S.scene.add(c7.instances(c7.model("b_tuin", "moestuin"), [[-20, 20], [-20, 17], [-16, 20], [-16, 17], [51, 28], [51, 26.4]].map(([x, z]) => c7.mtx(x, 0, z, 0, 1)), { cast: true }));
       S.put("b_tuin", "schuur", SX, 0, SZ, 0);
       S.put("b_tuin", "vijver", 8.6, 0, 27.6, 0.3, 0.5);
-      S.put("b_tuin", "vijver", -2.6, 0, 21.8 + 9.5, 1.3, 0.9);
+      S.put("b_tuin", "vijver", -2.6, 0, 31.3, 1.3, 0.9);
       S.put("b_tuin", "hondenhok", 26.5, 0, 20.4, PI);
       for (const [x, z] of [[8, 14.6], [24, 28], [50, 40], [-14, 25]]) S.put("b_tuin", "appelboom", x, 0, z, x);
       for (const [x, z, r] of [[10.6, 13.4, PI], [19.8, 13.4, PI], [44.4, 21.0, PI / 2]]) S.put("b_spul", "tuinbank", x, 0, z, r);
