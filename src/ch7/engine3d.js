@@ -1160,7 +1160,7 @@ void ground(){
         make();
         done = total;
         state = "ready";
-        ahead(d.next && G[d.next]?.def);
+        ahead(c7.straks ? c7.straks() : d.next && G[d.next]?.def);
       } catch (e) {
         console.error(e);
         error = e.message;

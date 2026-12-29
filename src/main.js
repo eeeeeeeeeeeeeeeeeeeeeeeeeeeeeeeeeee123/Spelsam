@@ -125,6 +125,21 @@
     },
   ];
 
+  CHAPTERS.push({
+    name: "Hoofdstuk 10: Herinneringen (91–100 jaar)",
+    short: "H10",
+    voor: G.c11voor, // a scene before the first level
+    levels: G.c11levels,
+    au: "“Geeft niet, pap. We kijken gewoon nog een keer.”",
+    kwijt: ["Weer vergeten", "Alle foto's zijn weer wazig. Roos slaat het album opnieuw open, bij de eerste bladzijde."],
+    win: {
+      stil: true, // no confetti
+      title: "Dag pap.",
+      emoji: "🤍",
+      text: "Je bent rustig ingeslapen. Honderd jaar oud, met Roos naast je en het album open op je schoot. Alle foto's waren weer scherp. Bram mocht het album houden. Achterin zitten nog heel veel lege bladzijden.",
+    },
+  });
+
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   // the canvas has twice the pixels of the 540x450 game world, for sharp drawing
@@ -159,6 +174,7 @@
   let mode = "home"; // home | creator | intro | playing | failed | gameover | win
   let lastTime = performance.now();
   let draft = { ...G.appearance };
+  let voor = null; // the scene before the first level, while it plays
 
   // Godmode: endless hearts and a skip button (menu button; N skips a level).
   const GOD_KEY = "spelsam-godmode";
@@ -168,7 +184,7 @@
   } catch (e) {}
 
   const levels = () => CHAPTERS[chapter].levels;
-  const level = () => levels()[levelIndex];
+  const level = () => voor || levels()[levelIndex];
 
   function showScreen(name) {
     for (const [key, el] of Object.entries(screens)) el.classList.toggle("hidden", key !== name);
@@ -186,7 +202,10 @@
     complete() {
       if (mode !== "playing") return;
       level().stop?.();
-      if (levelIndex === levels().length - 1) showWin();
+      if (voor) {
+        voor = null;
+        showIntro(false);
+      } else if (levelIndex === levels().length - 1) showWin();
       else {
         levelIndex++;
         showIntro(true);
@@ -197,11 +216,13 @@
       level().stop?.();
       if (!godmode) hearts--;
       if (hearts <= 0) {
-        showGameOver("Game Over 💥", reason, "Je hartjes zijn op. Terug naar level 1 van dit hoofdstuk!");
+        const [t, n] = CHAPTERS[chapter].kwijt || ["Game Over 💥", "Je hartjes zijn op. Terug naar level 1 van dit hoofdstuk!"];
+        showGameOver(t, reason, n);
       } else {
         mode = "failed";
         $("failReason").textContent = reason;
         $("failHearts").textContent = godmode ? "Godmode: je hartjes zijn oneindig." : `Nog ${hearts} ${hearts === 1 ? "hartje" : "hartjes"} over.`;
+        if (CHAPTERS[chapter].au) $("failHearts").textContent = `Roos: ${CHAPTERS[chapter].au} ${$("failHearts").textContent}`;
         showScreen("fail");
       }
     },
@@ -222,7 +243,8 @@
     $("nextChapterBtn").classList.toggle("hidden", chapter === CHAPTERS.length - 1);
     $("nextChapterBtn").textContent = `Door naar hoofdstuk ${chapter + 1}`;
     showScreen("win");
-    startConfetti();
+    $("winScreen").classList.toggle("stil", !!w.stil);
+    if (!w.stil) startConfetti();
   }
 
   function showIntro(justCompleted) {
@@ -232,6 +254,7 @@
     $("introTitle").textContent = level().title;
     $("introText").innerHTML = level().intro;
     G.c9map?.(level() === G["c9level" + (levelIndex + 1)] ? levelIndex : -1);
+    G.c11album?.(CHAPTERS[chapter].voor ? levelIndex : -1);
     showScreen("intro");
   }
 
@@ -253,23 +276,28 @@
 
   function playLevel() {
     G.fx.reset();
-    G.fx.enabled = chapter >= 3;
+    G.fx.enabled = level().fx ?? chapter >= 3;
     level().start(api);
     mode = "playing";
     showScreen(null);
     lastTime = performance.now();
   }
 
-  function startChapter(index) {
+  function startChapter(index, again) {
     chapter = index;
     hearts = MAX_HEARTS;
     levelIndex = 0;
     stopConfetti();
-    showIntro(false);
+    voor = (!again && CHAPTERS[index].voor) || null;
+    if (voor) {
+      G.c11album(-1);
+      playLevel();
+    } else showIntro(false);
   }
 
   function showHome() {
     mode = "home";
+    voor = null;
     if (level().is3d) chapter = levelIndex = 0; // no 3D world behind the menu
     stopConfetti();
     showScreen("home");
@@ -326,7 +354,7 @@
   function renderHud() {
     const inGame = mode !== "home" && mode !== "creator";
     $("hud").classList.toggle("hidden", !inGame);
-    $("levelLabel").textContent = inGame ? `${CHAPTERS[chapter].short} · Level ${levelIndex + 1} / ${levels().length}` : "Race naar het Leven";
+    $("levelLabel").textContent = inGame && voor ? CHAPTERS[chapter].short : inGame ? `${CHAPTERS[chapter].short} · Level ${levelIndex + 1} / ${levels().length}` : "Race naar het Leven";
     $("hearts").textContent = inGame && godmode ? "⚡ ❤️ ∞" : inGame ? "❤️".repeat(Math.max(0, hearts)) + "🤍".repeat(MAX_HEARTS - Math.max(0, hearts)) : "";
     $("progress").textContent = mode === "playing" || mode === "failed" ? level().hud() : "";
   }
@@ -569,6 +597,7 @@
   onButton("chapter8Btn", () => startChapter(7));
   onButton("chapter9Btn", () => startChapter(8));
   onButton("chapter10Btn", () => startChapter(9));
+  onButton("chapter11Btn", () => startChapter(10));
   onButton("appearanceBtn", showCreator);
   onButton("creatorDoneBtn", () => {
     G.setAppearance(draft);
@@ -578,7 +607,7 @@
   onButton("introMenuBtn", showHome);
   onButton("retryBtn", playLevel);
   onButton("failMenuBtn", showHome);
-  onButton("restartBtn", () => startChapter(chapter));
+  onButton("restartBtn", () => startChapter(chapter, true));
   onButton("gameOverMenuBtn", showHome);
   onButton("nextChapterBtn", () => startChapter(chapter + 1));
   onButton("winMenuBtn", showHome);

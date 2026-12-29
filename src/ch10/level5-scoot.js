@@ -501,7 +501,7 @@
     mis(S, txt) {
       if (S.ended || S.film) return;
       this.punt(S);
-      L.lose(txt, 1.8);
+      (S.L || L).lose(txt, 1.8);
     },
     punt(S) {
       const s = S.r.s;
@@ -524,7 +524,7 @@
       S.auto.position.set(b.x, 0.05, b.z);
       S.auto.rotation.set(0, b.yaw + 0.5, 0);
       c7.opgepakt(S, {
-        L, x: a.x, z: a.z, t0: 1.2, dicht: 1.9,
+        L: S.L || L, x: a.x, z: a.z, t0: 1.2, dicht: 1.9,
         zin: [["“Zesendertig kilometer per uur.”", 2.6], ["“Mijn vader reed ook altijd te hard. Op een motor.”", 3.2], ["“…Eh. Laat maar. Kunt u afstappen, of zal ik duwen?”", 3.2], ["“Ik duw wel.”", 2.0]],
         extra: () => S.volk.draw(S.t),
       });

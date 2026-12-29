@@ -471,3 +471,57 @@ body.wide .overlay p {
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
 }
+
+/* chapter 10: the album has to leave room for the text and the button */
+#introMap.album {
+  width: min(330px, 56%);
+  height: auto;
+  margin-bottom: 4px;
+}
+
+#introScreen.album #introText {
+  max-width: min(760px, 94%);
+  margin: 0 auto 10px;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+/* chapter 10: what is said before a photograph, and the quiet end */
+.praatje {
+  display: block;
+  margin: 0 auto 8px;
+  padding: 6px 14px;
+  max-width: 640px;
+  border-left: 3px solid #b98a5a;
+  background: rgba(255, 236, 200, 0.07);
+  font-size: 0.94rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.praatje .roos {
+  color: #ffc8d8;
+}
+
+.praatje .henk {
+  color: #a8d8ff;
+}
+
+.praatje .jij {
+  color: #ffffff;
+}
+
+#winScreen.stil {
+  background: radial-gradient(circle at 50% 30%, #fffdf6 0%, #f6ead2 55%, #e2cfa8 100%);
+}
+
+#winScreen.stil h2,
+#winScreen.stil p,
+#winScreen.stil button.link {
+  color: #4a3a26;
+  text-shadow: none;
+}
+
+#winScreen.stil #babyStage {
+  background: none;
+}
